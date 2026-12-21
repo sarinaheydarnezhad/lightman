@@ -235,6 +235,7 @@ test('real SQLite Plus creation and review above free limits fall back at expiry
   });
   const transfer = createTransferService(app, repositories, {
     csv: csvAdapter,
+    tsv: csvAdapter,
     xlsx: csvAdapter,
     apkg: csvAdapter,
   });
@@ -636,6 +637,7 @@ test('bulk import preflight rejects an over-limit dataset without partial conten
   const app = createApplication(repositories, fixedClock, sequenceIds());
   const transfer = createTransferService(app, repositories, {
     csv: csvAdapter,
+    tsv: csvAdapter,
     xlsx: csvAdapter,
     apkg: csvAdapter,
   });

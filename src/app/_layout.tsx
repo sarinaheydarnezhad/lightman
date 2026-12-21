@@ -120,6 +120,14 @@ function Navigation() {
           name="vocabulary/helper"
           options={{ title: t('nav.vocabulary'), presentation: 'modal' }}
         />
+        <Stack.Screen
+          name="settings/index"
+          options={{ title: t('nav.settings'), headerShown: false }}
+        />
+        <Stack.Screen name="settings/personal" options={{ title: t('settings.personal') }} />
+        <Stack.Screen name="settings/daily-goal" options={{ title: t('profile.dailyGoal') }} />
+        <Stack.Screen name="settings/preferences" options={{ title: t('settings.preferences') }} />
+        <Stack.Screen name="settings/about" options={{ title: t('settings.about') }} />
         <Stack.Screen name="settings/appearance" options={{ title: t('nav.appearance') }} />
         <Stack.Screen name="settings/language" options={{ title: t('settings.appLanguage') }} />
         <Stack.Screen name="settings/speech" options={{ title: t('nav.pronunciation') }} />

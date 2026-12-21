@@ -13,7 +13,10 @@ export function LogoutNotice() {
   const { t } = useLocalization();
   const pathname = usePathname();
   const accountRoute =
-    pathname === '/settings' || pathname === '/settings/cloud' || pathname === '/settings/logout';
+    pathname === '/profile' ||
+    pathname === '/settings' ||
+    pathname === '/settings/cloud' ||
+    pathname === '/settings/logout';
   const result = useSyncExternalStore(
     syncEngine?.subscribeLogout ?? emptySubscribe,
     syncEngine?.logoutSnapshot ?? emptySnapshot,

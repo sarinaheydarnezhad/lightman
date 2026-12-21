@@ -5,6 +5,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import type { StorageState } from '@/core/storage/local-storage-scopes';
 import { DataScopeBoundary } from './data-scope-boundary';
+import { DEFAULT_UI_LANGUAGE } from '@/core/composition/default-settings';
+import { translate } from '@/shared/localization/localization';
 
 let mockState: StorageState = { phase: 'ready', mode: 'account', userId: 'account', revision: 1 };
 const mockListeners = new Set<() => void>();
@@ -60,15 +62,13 @@ test('scope changes hide account screens while opening storage and discard cache
   expect(screen.queryByText('Private account deck')).toBeNull();
   update({ phase: 'ready', mode: 'guest', userId: null, revision: 2 });
   expect(router.dismissAll).toHaveBeenCalled();
-  expect(router.replace).toHaveBeenCalledWith('/(tabs)/settings');
+  expect(router.replace).toHaveBeenCalledWith('/(tabs)/profile');
   expect(screen.getByText('Guest deck')).toBeTruthy();
   expect(screen.queryByText(/Guest mode.*Local data only.*Free plan/)).toBeNull();
   expect(screen.queryByText('Private account deck')).toBeNull();
   update({ ...mockState, phase: 'error', revision: 3 });
   expect(screen.queryByText('Guest deck')).toBeNull();
-  expect(
-    screen.getByText('Your data has not been deleted. Retry opening guest storage.'),
-  ).toBeTruthy();
+  expect(screen.getByText(translate(DEFAULT_UI_LANGUAGE, 'guest.storageErrorHint'))).toBeTruthy();
 });
 
 test('account entry stays gated until credentials are saved and the guest decision is resolved', () => {

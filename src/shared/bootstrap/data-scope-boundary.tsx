@@ -19,7 +19,7 @@ export function DataScopeBoundary({ children }: PropsWithChildren) {
       revision.current = state.revision;
       if (state.mode === 'guest') {
         router.dismissAll();
-        router.replace('/(tabs)/settings');
+        router.replace('/(tabs)/profile');
       }
     }
   }, [state]);

@@ -1,7 +1,7 @@
 import { strToU8 } from 'fflate';
 import { createApplication } from '@/core/application/create-application';
 import { fixedClock, makeCard, makeDeck, makeRepositories, sequenceIds } from '@/../test/fixtures';
-import { csvAdapter } from '../data/csv-adapter';
+import { csvAdapter, tsvAdapter } from '../data/csv-adapter';
 import { createTransferService } from './transfer-service';
 
 function setup() {
@@ -11,6 +11,7 @@ function setup() {
   });
   const service = createTransferService(app, repositories, {
     csv: csvAdapter,
+    tsv: tsvAdapter,
     xlsx: csvAdapter,
     apkg: csvAdapter,
   });
@@ -132,6 +133,38 @@ test('selected-deck/all-deck export round trips and skips every card on reimport
   expect(all).toMatchObject({ totalCards: 2, duplicates: 2 });
   expect(await service.confirm(all)).toMatchObject({ imported: 0, duplicatesSkipped: 2 });
   expect(await app.listReviewEvents()).toEqual([]);
+});
+
+test('exports are restricted to active decks in the current personal repository', async () => {
+  const first = setup();
+  const second = setup();
+  await first.repositories.decks.create(makeDeck());
+  await first.repositories.cards.create(makeCard());
+  await second.repositories.decks.create(makeDeck({ id: 'foreign-deck', name: 'Other account' }));
+  await second.repositories.cards.create(makeCard({ id: 'foreign-card', deckId: 'foreign-deck' }));
+  const archived = makeDeck({ id: 'archived' });
+  await first.repositories.decks.create(archived);
+  await first.repositories.decks.archive(archived.id, archived.createdAt);
+  expect((await first.service.listExportableDecks()).map((deck) => deck.id)).toEqual(['deck-1']);
+  await expect(first.service.export('csv', 'foreign-deck')).rejects.toThrow(
+    'Selected deck is unavailable.',
+  );
+  await expect(first.service.export('csv', archived.id)).rejects.toThrow(
+    'Selected deck is unavailable.',
+  );
+  const exported = await csvAdapter.parse(await first.service.export('csv'), 'Export');
+  expect(exported.records).toHaveLength(1);
+  expect(exported.records[0]?.card.deckName).toBe('Vocabulary');
+});
+
+test('TSV round trips tabs, quotes and multiline text without losing card content', async () => {
+  const { repositories, service } = setup();
+  await repositories.decks.create(makeDeck());
+  const card = makeCard({ frontText: 'first\tsecond\n"quoted"' });
+  await repositories.cards.create(card);
+  const selected = await service.preview('tsv', await service.export('tsv', 'deck-1'), 'Cards.tsv');
+  expect(selected).toMatchObject({ totalCards: 1, newCards: 0, duplicates: 1 });
+  expect(selected.rows?.[0]?.card.frontText).toBe(card.frontText);
 });
 
 test('invalid required fields, field lengths, and invalid examples are reported per record', async () => {

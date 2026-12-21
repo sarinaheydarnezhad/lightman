@@ -23,7 +23,13 @@ import Home from '@/app/(tabs)/index';
 import Decks from '@/app/(tabs)/decks';
 import Study from '@/app/(tabs)/study';
 import Analytics from '@/app/(tabs)/analytics';
-import Settings from '@/app/(tabs)/settings';
+import Settings from '@/app/settings/index';
+import Profile from '@/app/(tabs)/profile';
+import Library from '@/app/(tabs)/library';
+import About from '@/app/settings/about';
+import Personal from '@/app/settings/personal';
+import DailyGoal from '@/app/settings/daily-goal';
+import LearningPreferences from '@/app/settings/preferences';
 import CreateDeck from '@/app/decks/create';
 import DeckDetails from '@/app/decks/[deckId]/index';
 import EditDeck from '@/app/decks/[deckId]/edit';
@@ -44,8 +50,9 @@ import Transfer from '@/app/settings/transfer';
 import ImportPreviewRoute from '@/app/settings/import-preview';
 import Subscription from '@/app/settings/subscription';
 import DesignSystem from '@/app/design-system';
-import { idGenerator } from '@/core/infrastructure/platform';
+import { config, idGenerator } from '@/core/infrastructure/platform';
 import { application } from '@/core/composition/application';
+import { saveDailyGoal } from '@/core/composition/learning-preferences';
 import { selectTransferFile, transferService } from '@/core/composition/transfer';
 import { repositories } from '@/core/composition/repositories';
 import { seedDevelopmentData } from '@/core/composition/development-seed';
@@ -77,6 +84,7 @@ jest.mock('@/core/composition/learning-access', () => {
     isAccount: false,
     assertAllowed: async () => {},
     refresh: async () => {},
+    refreshIfStale: async () => {},
     snapshot: () => state,
     subscribe: () => () => {},
   };
@@ -116,6 +124,7 @@ jest.mock('@/core/composition/transfer', () => ({
     confirm: jest.fn(),
     cancel: jest.fn(),
     export: jest.fn(),
+    listExportableDecks: jest.fn(async () => []),
   },
   selectTransferFile: jest.fn(),
   shareTransferFile: jest.fn(),
@@ -135,7 +144,13 @@ const routes = {
   '(tabs)/decks': Decks,
   '(tabs)/study': Study,
   '(tabs)/analytics': Analytics,
-  '(tabs)/settings': Settings,
+  '(tabs)/profile': Profile,
+  '(tabs)/library': Library,
+  'settings/index': Settings,
+  'settings/about': About,
+  'settings/personal': Personal,
+  'settings/daily-goal': DailyGoal,
+  'settings/preferences': LearningPreferences,
   'decks/create': CreateDeck,
   'decks/[deckId]/index': DeckDetails,
   'decks/[deckId]/edit': EditDeck,
@@ -184,13 +199,26 @@ test.each(['en', 'fa'] as const)(
       expect(
         await screen.findByRole('header', { name: translate(language, 'home.welcome') }),
       ).toBeTruthy();
-      for (const tab of ['home', 'decks', 'analytics', 'settings'] as const) {
+      for (const tab of ['home', 'myDecks', 'progress', 'library', 'profile'] as const) {
         expect(
           screen.getByRole('button', {
             name: translate(language, 'nav.tab', { name: translate(language, `nav.${tab}`) }),
           }),
         ).toBeTruthy();
       }
+      const tabLabels = (['library', 'myDecks', 'home', 'progress', 'profile'] as const).map(
+        (tab) => translate(language, 'nav.tab', { name: translate(language, `nav.${tab}`) }),
+      );
+      const visibleTabLabels = screen
+        .getAllByRole('button')
+        .map((button) => button.props.accessibilityLabel)
+        .filter((label) => tabLabels.includes(label));
+      expect(visibleTabLabels).toEqual(language === 'fa' ? [...tabLabels].reverse() : tabLabels);
+      expect(
+        screen.queryByRole('button', {
+          name: translate(language, 'nav.tab', { name: translate(language, 'nav.settings') }),
+        }),
+      ).toBeNull();
       expect(
         screen.queryByRole('button', {
           name: translate(language, 'nav.tab', { name: translate(language, 'nav.study') }),
@@ -208,6 +236,38 @@ test.each(['en', 'fa'] as const)(
     }
   },
 );
+
+test('profile opens settings and the about page exposes the installed app version', async () => {
+  const rendered = renderRouter(routes, { initialUrl: '/profile' });
+  expect(await screen.findByRole('header', { name: 'Learning calendar' })).toBeTruthy();
+  fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+  expect(await screen.findByRole('header', { name: 'Settings' })).toBeTruthy();
+  expect(rendered.getPathname()).toBe('/settings');
+  fireEvent.press(screen.getByText('About'));
+  expect(await screen.findByText('Version')).toBeTruthy();
+  expect(screen.getByText(config.appName)).toBeTruthy();
+  if (config.appVersion) expect(screen.getByText(config.appVersion)).toBeTruthy();
+  expect(rendered.getPathname()).toBe('/settings/about');
+});
+
+test('daily goal changes return to settings and appear back on profile', async () => {
+  try {
+    const rendered = renderRouter(routes, { initialUrl: '/profile' });
+    await screen.findByRole('header', { name: 'Learning calendar' });
+    fireEvent.press(screen.getByRole('button', { name: 'Settings' }));
+    fireEvent.press(await screen.findByText('Daily goal'));
+    await screen.findByLabelText('Custom amount');
+    fireEvent.press(screen.getByRole('button', { name: '20' }));
+    fireEvent.press(screen.getByRole('button', { name: 'Save goal' }));
+    await waitFor(() => expect(rendered.getPathname()).toBe('/settings'));
+    await screen.findByText('20 cards per day');
+    fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(await screen.findByRole('button', { name: '20 cards per day' })).toBeTruthy();
+    expect(rendered.getPathname()).toBe('/profile');
+  } finally {
+    await saveDailyGoal(10);
+  }
+});
 
 test('settings opens the local import/export route', async () => {
   const rendered = renderRouter(routes, { initialUrl: '/settings' });
@@ -282,9 +342,7 @@ test.each(['en', 'fa'] as const)(
     await application.settings.setLanguage(languageTag(language));
     try {
       const rendered = renderRouter(routes, { initialUrl: '/settings' });
-      fireEvent.press(
-        await screen.findByRole('button', { name: translate(language, 'subscription.title') }),
-      );
+      fireEvent.press(await screen.findByText(translate(language, 'profile.plus')));
       const title = translate(language, 'paywall.title');
       expect(
         await screen.findByRole('header', { name: translate(language, 'paywall.introTitle') }),
@@ -308,8 +366,8 @@ test('authentication route resolves within the existing navigation stack', async
   expect(rendered.getPathname()).toBe('/auth');
 });
 
-test('settings has a direct sign-in entry even when cloud authentication is unavailable', async () => {
-  const rendered = renderRouter(routes, { initialUrl: '/settings' });
+test('profile has a direct sign-in entry even when cloud authentication is unavailable', async () => {
+  const rendered = renderRouter(routes, { initialUrl: '/profile' });
   fireEvent.press(await screen.findByRole('button', { name: 'Log In / Sign Up' }));
   expect(await screen.findByRole('header', { name: 'Sign in to Lerona' })).toBeTruthy();
   expect(rendered.getPathname()).toBe('/auth');
@@ -321,6 +379,8 @@ test.each([
   ['/study', 'Study'],
   ['/analytics', 'Analytics'],
   ['/settings', 'Settings'],
+  ['/profile', 'My profile'],
+  ['/library', 'Library'],
 ])('primary route %s resolves to %s', async (path, heading) => {
   const rendered = renderRouter(routes, { initialUrl: path });
   expect(await screen.findByRole('header', { name: heading })).toHaveStyle({
@@ -342,7 +402,7 @@ test.each([
   ['/settings/language', 'App language'],
   ['/settings/speech', 'Pronunciation'],
   ['/settings/cloud', 'Cloud sync'],
-  ['/settings/transfer', 'Import / Export'],
+  ['/settings/transfer', 'Import cards'],
   ['/auth', 'Sign in to Lerona'],
   ['/design-system', 'Design system'],
 ])('content page title on %s uses the shared font configuration', async (path, heading) => {
@@ -502,7 +562,7 @@ test('analytics allows retry after a repository error and refreshes when navigat
   await screen.findByRole('header', { name: 'Welcome back' });
   await waitFor(() => expect(load).toHaveBeenCalledWith(7));
   const callsBeforeRefocus = load.mock.calls.length;
-  fireEvent.press(screen.getByRole('button', { name: 'Analytics tab' }));
+  fireEvent.press(screen.getByRole('button', { name: 'Progress tab' }));
   expect(
     await screen.findByLabelText('30-day review activity: 3 reviews across 2 active days.'),
   ).toBeTruthy();
@@ -525,9 +585,9 @@ test.each(['light', 'dark'] as const)(
 test('selecting a tab updates its accessible selected state', async () => {
   const rendered = renderRouter(routes, { initialUrl: '/' });
   await screen.findByRole('header', { name: 'Welcome back' });
-  fireEvent.press(screen.getByRole('button', { name: 'Decks tab' }));
+  fireEvent.press(screen.getByRole('button', { name: 'My decks tab' }));
   expect(await screen.findByRole('header', { name: 'Decks' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Decks tab', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'My decks tab', selected: true })).toBeTruthy();
   expect(rendered.getPathname()).toBe('/decks');
 });
 
@@ -1657,7 +1717,7 @@ test('deck-specific session shows results and opens Analytics after Done', async
   fireEvent.press(screen.getByRole('button', { name: 'Done' }));
   expect(await screen.findByRole('header', { name: 'Analytics' })).toBeTruthy();
   expect(rendered.getPathname()).toBe('/analytics');
-  expect(screen.getByRole('button', { name: 'Analytics tab', selected: true })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Progress tab', selected: true })).toBeTruthy();
   expect(screen.queryByText('One more try')).toBeNull();
   expect(announce).toHaveBeenCalledWith('Session complete. Every card is finished.');
   expect((await application.getStudySession(session.id)).status).toBe('completed');

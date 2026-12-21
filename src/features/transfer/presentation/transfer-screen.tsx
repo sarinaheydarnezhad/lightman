@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect, type Href } from 'expo-router';
-import { View } from 'react-native';
-import { application } from '@/core/composition/application';
+import { Pressable, View } from 'react-native';
+import { ChevronDown, ChevronUp } from 'lucide-react-native';
+import { useThemeColors } from '@/shared/theme/theme-provider';
 import {
   downloadSampleFile,
   saveTransferFile,
@@ -17,20 +18,22 @@ import { Button } from '@/shared/ui/button';
 import { Card } from '@/shared/ui/card';
 import { Chip } from '@/shared/ui/chip';
 import { Screen } from '@/shared/ui/screen';
-import { ScreenHeader } from '@/shared/ui/screen-header';
 import { Text } from '@/shared/ui/text';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
 import { formatTransferLocation } from './format-transfer-location';
 import { transferFeedbackKey } from './transfer-feedback';
 
 const formatHelp = [
-  ['CSV', 'transfer.csvHelp'],
+  ['CSV / TSV', 'transfer.csvHelp'],
   ['XLSX', 'transfer.xlsxHelp'],
   ['Anki', 'transfer.ankiHelp'],
 ] as const;
 
 export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
   const { t, direction } = useLocalization();
+  const colors = useThemeColors();
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const [decksOpen, setDecksOpen] = useState(false);
   const [decks, setDecks] = useState<Deck[]>([]);
   const [deckId, setDeckId] = useState(initialDeckId);
   const [format, setFormat] = useState<TransferFormat>('csv');
@@ -55,8 +58,9 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
   useFocusEffect(
     useCallback(() => {
       let focused = true;
-      void application
-        .listDecks()
+      setLoaded(false);
+      void transferService
+        .listExportableDecks()
         .then((items) => {
           if (focused) {
             setDecks(items);
@@ -72,6 +76,16 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
     }, [t]),
   );
 
+  const selectedDeck = decks.find((deck) => deck.id === deckId);
+  const invalidDeck = !!deckId && !selectedDeck;
+  const exportDisabled = busy || !loaded || invalidDeck || !decks.length;
+  const row = {
+    flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  } as const;
+
   async function run(operation: () => Promise<void>) {
     if (active.current) return;
     active.current = true;
@@ -84,7 +98,7 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
       if (mounted.current)
         setError(
           cause instanceof SpreadsheetUnsafeCsvError
-            ? t('transfer.csvUnsafe')
+            ? t(format === 'tsv' ? 'transfer.tsvUnsafe' : 'transfer.csvUnsafe')
             : t(transferFeedbackKey(cause, 'transfer.operationError')),
         );
     } finally {
@@ -96,55 +110,77 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
   return (
     <Screen scroll edges={stackScreenEdges}>
       <View className="gap-2xl">
-        <ScreenHeader title={t('transfer.title')} description={t('transfer.description')} />
         <Card className="gap-md">
-          <Text variant="headingSmall" style={importTextStyle}>
+          <Text
+            variant="headingSmall"
+            weight="bold"
+            accessibilityRole="header"
+            style={importTextStyle}
+          >
             {t('transfer.import')}
           </Text>
           <Text tone="secondary" style={importTextStyle}>
             {t('transfer.importHint')}
           </Text>
-          <View className="gap-lg py-sm">
-            <View className="gap-sm">
-              <Text variant="bodySmall" style={importTextStyle}>
-                {t('transfer.requiredColumns')}
-              </Text>
-              <Text
-                variant="bodySmall"
-                weight="semibold"
-                style={{ ...importTextStyle, writingDirection: 'ltr' }}
-              >
-                Front, Back
-              </Text>
-            </View>
-            <View className="gap-sm">
-              <Text variant="bodySmall" style={importTextStyle}>
-                {t('transfer.optionalColumns')}
-              </Text>
-              <Text
-                variant="bodySmall"
-                weight="semibold"
-                style={{ ...importTextStyle, writingDirection: 'ltr' }}
-              >
-                Deck, Phonetic, Category, Examples
-              </Text>
-              <Text variant="bodySmall" tone="secondary" style={importTextStyle}>
-                {t('transfer.additionalColumnsHint')}
-              </Text>
-            </View>
-          </View>
-          <View className="gap-lg border-t border-border pt-lg">
-            {formatHelp.map(([name, description]) => (
-              <View key={name} className="gap-sm">
-                <Text weight="bold" style={{ ...importTextStyle, writingDirection: 'ltr' }}>
-                  {name}
-                </Text>
-                <Text variant="bodySmall" tone="secondary" style={importTextStyle}>
-                  {t(description)}
-                </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: columnsOpen }}
+            onPress={() => setColumnsOpen(!columnsOpen)}
+            style={row}
+            className="min-h-iconButton"
+          >
+            <Text variant="labelLarge">{t('transfer.columns')}</Text>
+            {columnsOpen ? (
+              <ChevronUp color={colors.secondaryText} size={20} />
+            ) : (
+              <ChevronDown color={colors.secondaryText} size={20} />
+            )}
+          </Pressable>
+          {columnsOpen ? (
+            <>
+              <View className="gap-lg py-sm">
+                <View className="gap-sm">
+                  <Text variant="bodySmall" style={importTextStyle}>
+                    {t('transfer.requiredColumns')}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    weight="semibold"
+                    style={{ ...importTextStyle, writingDirection: 'ltr' }}
+                  >
+                    Front, Back
+                  </Text>
+                </View>
+                <View className="gap-sm">
+                  <Text variant="bodySmall" style={importTextStyle}>
+                    {t('transfer.optionalColumns')}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    weight="semibold"
+                    style={{ ...importTextStyle, writingDirection: 'ltr' }}
+                  >
+                    Deck, Phonetic, Category, Examples
+                  </Text>
+                  <Text variant="bodySmall" tone="secondary" style={importTextStyle}>
+                    {t('transfer.additionalColumnsHint')}
+                  </Text>
+                </View>
               </View>
-            ))}
-          </View>
+              <View className="gap-lg border-t border-border pt-lg">
+                {formatHelp.map(([name, description]) => (
+                  <View key={name} className="gap-sm">
+                    <Text weight="bold" style={{ ...importTextStyle, writingDirection: 'ltr' }}>
+                      {name}
+                    </Text>
+                    <Text variant="bodySmall" tone="secondary" style={importTextStyle}>
+                      {t(description)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          ) : null}
           <Button
             label={t('transfer.sample')}
             variant="secondary"
@@ -176,27 +212,62 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
           />
         </Card>
         <Card className="gap-md">
-          <Text variant="headingSmall">{t('transfer.export')}</Text>
+          <Text variant="headingSmall" weight="bold" accessibilityRole="header">
+            {t('transfer.export')}
+          </Text>
           <Text tone="secondary">{t('transfer.exportHint')}</Text>
-          <View className="flex-row flex-wrap gap-sm">
-            <Chip
-              label={t('transfer.allDecks')}
-              selected={!deckId}
-              disabled={busy}
-              onPress={() => setDeckId(undefined)}
-            />
-            {decks.map((deck) => (
-              <Chip
-                key={deck.id}
-                label={deck.name}
-                selected={deckId === deck.id}
-                disabled={busy}
-                onPress={() => setDeckId(deck.id)}
-              />
-            ))}
-          </View>
-          <View className="flex-row flex-wrap gap-sm">
-            {(['csv', 'xlsx', 'apkg'] as const).map((choice) => (
+          <Text variant="labelLarge">{t('transfer.deck')}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('transfer.deck')}
+            accessibilityState={{ expanded: decksOpen, disabled: busy || !loaded }}
+            disabled={busy || !loaded}
+            onPress={() => setDecksOpen(!decksOpen)}
+            style={row}
+            className="min-h-input rounded-md border border-border bg-background px-lg py-md"
+          >
+            <Text variant="bodyMedium" className="flex-1">
+              {selectedDeck?.name ??
+                t(invalidDeck ? 'transfer.unavailableDeck' : 'transfer.allDecks')}
+            </Text>
+            {decksOpen ? (
+              <ChevronUp color={colors.secondaryText} size={20} />
+            ) : (
+              <ChevronDown color={colors.secondaryText} size={20} />
+            )}
+          </Pressable>
+          {decksOpen ? (
+            <View className="rounded-md border border-border bg-surface px-md">
+              {[{ id: undefined, name: t('transfer.allDecks') }, ...decks].map((deck) => (
+                <Pressable
+                  key={deck.id ?? 'all'}
+                  accessibilityRole="button"
+                  accessibilityLabel={deck.name}
+                  accessibilityState={{ selected: deck.id === deckId }}
+                  onPress={() => {
+                    setDeckId(deck.id);
+                    setDecksOpen(false);
+                  }}
+                  style={row}
+                  className="min-h-iconButton border-b border-border py-sm"
+                >
+                  <Text tone={deck.id === deckId ? 'accent' : 'primary'}>{deck.name}</Text>
+                  {deck.id === deckId ? <Text tone="accent">{'\u2713'}</Text> : null}
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+          {loaded && !decks.length ? (
+            <Text tone="secondary">{t('transfer.noOwnedDecks')}</Text>
+          ) : null}
+          <View
+            style={{
+              flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            {(['csv', 'xlsx', 'tsv', 'apkg'] as const).map((choice) => (
               <Chip
                 key={choice}
                 label={choice === 'apkg' ? 'Anki (.apkg)' : choice.toUpperCase()}
@@ -208,7 +279,7 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
           </View>
           <Button
             label={t('transfer.save')}
-            disabled={busy || !loaded}
+            disabled={exportDisabled}
             onPress={() =>
               void run(async () => {
                 const bytes = await transferService.export(format, deckId);
@@ -220,7 +291,7 @@ export function TransferScreen({ initialDeckId }: { initialDeckId?: string }) {
           <Button
             label={t('transfer.share')}
             variant="secondary"
-            disabled={busy || !loaded}
+            disabled={exportDisabled}
             onPress={() =>
               void run(async () => {
                 const bytes = await transferService.export(format, deckId);

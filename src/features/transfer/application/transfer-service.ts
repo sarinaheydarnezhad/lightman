@@ -40,7 +40,7 @@ export interface ImportSummary {
 }
 
 export function createTransferService(
-  app: Pick<Application, 'createDeck' | 'createCard' | 'listDecks' | 'listCardsForDeck'> &
+  app: Pick<Application, 'createDeck' | 'createCard' | 'listCardsForDeck'> &
     Partial<Pick<Application, 'assertLearningAccess'>>,
   repositories: Pick<Repositories, 'decks' | 'cards'>,
   adapters: Record<TransferFormat, TransferAdapter>,
@@ -48,6 +48,9 @@ export function createTransferService(
   const plans = new WeakMap<ImportPreview, ParsedImport>();
   let pendingPreview: ImportPreview | null = null;
   let saving = false;
+
+  // The selected account/guest database is the source of personal decks.
+  const listExportableDecks = () => repositories.decks.list();
 
   async function classify(parsed: ParsedImport) {
     const decks = await repositories.decks.list({ includeArchived: true });
@@ -90,6 +93,7 @@ export function createTransferService(
   }
 
   return {
+    listExportableDecks,
     pendingPreview: (): ImportPreview | null => pendingPreview,
     async preview(
       format: TransferFormat,
@@ -98,7 +102,7 @@ export function createTransferService(
     ): Promise<ImportPreview> {
       if (bytes.length > 50 * 1024 * 1024) throw new Error('Files must be smaller than 50 MB.');
       const fallbackDeck =
-        fileName.replace(/\.(csv|xlsx|apkg|colpkg)$/i, '').trim() || 'Imported cards';
+        fileName.replace(/\.(csv|tsv|txt|xlsx|xls|apkg|colpkg)$/i, '').trim() || 'Imported cards';
       const parsed = await adapters[format].parse(bytes, fallbackDeck);
       const classified = await classify(parsed);
       const readyLocations = new Set(classified.records.map(({ location }) => location));
@@ -208,7 +212,7 @@ export function createTransferService(
       }
     },
     async export(format: TransferFormat, deckId?: string): Promise<Uint8Array> {
-      const decks = (await app.listDecks()).filter((deck) => !deckId || deck.id === deckId);
+      const decks = (await listExportableDecks()).filter((deck) => !deckId || deck.id === deckId);
       if (deckId && !decks.length) throw new Error('Selected deck is unavailable.');
       const cards = [] as TransferCard[];
       for (const deck of decks) {

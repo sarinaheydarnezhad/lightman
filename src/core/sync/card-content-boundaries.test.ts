@@ -224,6 +224,7 @@ test('export refuses an incomplete deck; normal creation rejects invalid example
     expect((await app.getCardListSnapshot(deck.id)).integrityIssues).toHaveLength(1);
     const service = createTransferService(app, repos, {
       csv: csvAdapter,
+      tsv: csvAdapter,
       xlsx: xlsxAdapter,
       apkg: apkgAdapter,
     });

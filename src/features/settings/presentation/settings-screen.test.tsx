@@ -1,11 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
-import { Platform, Text as NativeText, View } from 'react-native';
+import { Platform, Text as NativeText } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { makeSettings } from '@/../test/fixtures';
-import { config } from '@/core/infrastructure/platform';
 import { useLocalization } from '@/shared/localization/localization-provider';
 import {
   formatNumber,
@@ -74,62 +73,32 @@ function mockSettings(overrides: Partial<ReturnType<typeof useSettingsViewModel>
 
 function expectControls(language: UiLanguage, enabled: boolean) {
   const direction = resolveDirection(language);
-  expect(screen.getAllByRole('header').slice(0, 2)).toEqual([
-    screen.getByRole('header', { name: translate(language, 'nav.settings') }),
-    screen.getByRole('header', { name: translate(language, 'settings.appearance') }),
-  ]);
-  expect(
-    screen.getByRole('button', { name: translate(language, 'account.loginSignup') }),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: translate(language, 'subscription.title') }),
-  ).toBeTruthy();
+  const sections = [
+    'nav.settings',
+    'settings.study',
+    'settings.soundAppearance',
+    'settings.subscriptionSection',
+    'settings.accountData',
+  ] as const;
+  expect(screen.getAllByRole('header').map((header) => header.props.children)).toEqual(
+    sections.map((key) => translate(language, key)),
+  );
   const buttons = screen
     .getAllByRole('button')
-    .filter(
-      (button) =>
-        ![
-          translate(language, 'account.loginSignup'),
-          translate(language, 'subscription.title'),
-        ].includes(button.props.accessibilityLabel),
-    );
-  expect(buttons).toHaveLength(enabled ? 6 : 5);
+    .filter((button) => button.props.accessibilityLabel !== translate(language, 'common.back'));
+  expect(buttons).toHaveLength(enabled ? 11 : 10);
   for (const button of buttons) {
     const classes = button.props.className.split(' ');
     expect(classes).toContain('w-full');
     expect(classes).toContain('justify-between');
     expect(classes).toContain('py-md');
     expect(classes).toContain(direction === 'rtl' ? 'flex-row-reverse' : 'flex-row');
-    expect(classes).not.toContain(direction === 'rtl' ? 'flex-row' : 'flex-row-reverse');
     expect(
       within(button).UNSAFE_getAllByType(direction === 'rtl' ? ChevronLeft : ChevronRight),
     ).toHaveLength(1);
-    expect(
-      within(button).UNSAFE_queryByType(direction === 'rtl' ? ChevronRight : ChevronLeft),
-    ).toBeNull();
   }
-  expect(screen.getByText(config.appName)).toBeTruthy();
-  expect(
-    screen.getByText(
-      translate(language, 'settings.version') +
-        ' · ' +
-        (config.appVersion ?? translate(language, 'common.unavailable')),
-    ),
-  ).toBeTruthy();
-  if (config.buildNumber)
-    expect(
-      screen.getByText(translate(language, 'settings.build') + ' · ' + config.buildNumber),
-    ).toBeTruthy();
-  expect(
-    screen.getByRole('header', { name: translate(language, 'settings.yourData') }),
-  ).toBeTruthy();
-  expect(screen.getByText(translate(language, 'settings.yourDataHint'))).toBeTruthy();
-  // Grouping uses proximity; a trailing divider is no longer part of each row.
-  expect(
-    screen
-      .UNSAFE_getAllByType(View)
-      .filter((view) => view.props.className?.split(' ').includes('border-b')),
-  ).toHaveLength(0);
+  expect(screen.getByText(translate(language, 'profile.plus'))).toBeTruthy();
+  expect(screen.getByText(translate(language, 'settings.about'))).toBeTruthy();
   const toggles = screen.getAllByRole('switch');
   expect(toggles).toHaveLength(1);
   for (const toggle of toggles) {

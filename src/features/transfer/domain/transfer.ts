@@ -1,6 +1,6 @@
 import type { Card, CardExample } from '@/features/study/domain/card';
 
-export type TransferFormat = 'csv' | 'xlsx' | 'apkg';
+export type TransferFormat = 'csv' | 'tsv' | 'xlsx' | 'apkg';
 
 export class SpreadsheetUnsafeCsvError extends Error {
   readonly code = 'spreadsheet_unsafe_csv';

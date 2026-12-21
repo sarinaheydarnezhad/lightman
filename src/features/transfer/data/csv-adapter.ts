@@ -12,7 +12,10 @@ function unsafeSpreadsheetCell(value: string): boolean {
   );
 }
 
-export function parseCsv(text: string): { rows: string[][]; invalid: Set<number> } {
+export function parseCsv(
+  text: string,
+  separator = ',',
+): { rows: string[][]; invalid: Set<number> } {
   const rows: string[][] = [];
   const invalid = new Set<number>();
   let row: string[] = [];
@@ -45,7 +48,7 @@ export function parseCsv(text: string): { rows: string[][]; invalid: Set<number>
           closed = true;
         }
       } else value += character;
-    } else if (character === ',') finishField();
+    } else if (character === separator) finishField();
     else if (character === '\r' || character === '\n') {
       if (character === '\r' && text[index + 1] === '\n') index++;
       finishRow();
@@ -60,35 +63,45 @@ export function parseCsv(text: string): { rows: string[][]; invalid: Set<number>
   return { rows, invalid };
 }
 
-export const csvAdapter: TransferAdapter = {
-  async parse(bytes, fallbackDeck) {
-    const { rows, invalid } = parseCsv(strFromU8(bytes));
-    if (invalid.has(0)) throw new Error('Malformed CSV header.');
-    const parsed = tableToImport(
-      rows.map((row, index) => (invalid.has(index) ? [] : row)),
-      fallbackDeck,
-    );
-    return {
-      records: parsed.records,
-      issues: [
-        ...parsed.issues,
-        ...[...invalid].map((index) => ({
-          location: `Row ${index + 1}`,
-          message: 'Malformed CSV quoting.',
-        })),
-      ],
-    };
-  },
-  async serialize(cards) {
-    const table = transferToTable(cards);
-    if (table.some((row) => row.some(unsafeSpreadsheetCell))) throw new SpreadsheetUnsafeCsvError();
-    const text = table
-      .map((row) =>
-        row
-          .map((value) => (/[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value))
-          .join(','),
-      )
-      .join('\r\n');
-    return strToU8('\uFEFF' + text + '\r\n');
-  },
-};
+function delimitedAdapter(separator: string): TransferAdapter {
+  return {
+    async parse(bytes, fallbackDeck) {
+      const { rows, invalid } = parseCsv(strFromU8(bytes), separator);
+      if (invalid.has(0)) throw new Error('Malformed CSV header.');
+      const parsed = tableToImport(
+        rows.map((row, index) => (invalid.has(index) ? [] : row)),
+        fallbackDeck,
+      );
+      return {
+        records: parsed.records,
+        issues: [
+          ...parsed.issues,
+          ...[...invalid].map((index) => ({
+            location: `Row ${index + 1}`,
+            message: 'Malformed CSV quoting.',
+          })),
+        ],
+      };
+    },
+    async serialize(cards) {
+      const table = transferToTable(cards);
+      if (table.some((row) => row.some(unsafeSpreadsheetCell)))
+        throw new SpreadsheetUnsafeCsvError();
+      const text = table
+        .map((row) =>
+          row
+            .map((value) =>
+              value.includes(separator) || /["\r\n]/.test(value)
+                ? `"${value.replace(/"/g, '""')}"`
+                : value,
+            )
+            .join(separator),
+        )
+        .join('\r\n');
+      return strToU8('\uFEFF' + text + '\r\n');
+    },
+  };
+}
+
+export const csvAdapter = delimitedAdapter(',');
+export const tsvAdapter = delimitedAdapter('\t');

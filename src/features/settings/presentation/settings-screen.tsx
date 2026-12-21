@@ -1,13 +1,31 @@
-import { Link, router, useFocusEffect, type Href } from 'expo-router';
+import { Link, router, useFocusEffect } from 'expo-router';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import {
+  ArrowDownUp,
+  ChevronLeft,
+  ChevronRight,
+  CircleHelp,
+  CloudUpload,
+  Globe,
+  LogOut,
+  Music2,
+  Sparkles,
+  Sun,
+  Target,
+  UserRound,
+  SlidersHorizontal,
+  type LucideIcon,
+} from 'lucide-react-native';
 
-import { config } from '@/core/infrastructure/platform';
+import { storageScopes } from '@/core/composition/repositories';
 import { localTime, type LocalTime } from '@/core/domain/values';
 import type { NotificationPermissionState } from '@/core/ports/notification';
-import { tabScreenEdges } from '@/shared/navigation/safe-area';
+import { IconButton } from '@/shared/ui/icon-button';
+import { useFocusedResource } from '@/shared/navigation/use-focused-resource';
+import { dailyGoalForDate } from '../domain/learning-preferences';
+import { loadLearningPreferences, todayForProfile } from '@/core/composition/learning-preferences';
 import { Card } from '@/shared/ui/card';
 import { Button } from '@/shared/ui/button';
 import { ErrorState } from '@/shared/ui/error-state';
@@ -22,7 +40,7 @@ import { useLocalization } from '@/shared/localization/localization-provider';
 import type { MessageKey } from '@/shared/localization/messages';
 import { appearanceChoices } from './appearance-options';
 import { useSettingsViewModel } from './use-settings-view-model';
-import { SettingsAccountCard } from './settings-account-card';
+import { useSubscriptionActive } from './settings-subscription-card';
 
 const permissionLabels: Record<NotificationPermissionState, MessageKey> = {
   notDetermined: 'settings.permission.notDetermined',
@@ -48,7 +66,9 @@ function SettingsRow({
   detail,
   onPress,
   disabled = false,
+  icon: Icon,
 }: {
+  icon?: LucideIcon;
   label: string;
   detail: string;
   onPress?: () => void;
@@ -88,6 +108,11 @@ function SettingsRow({
             : undefined
       }
     >
+      {Icon ? (
+        <View className="rounded-sm bg-primarySoft p-sm">
+          <Icon color={colors.primary} size={icons.medium} />
+        </View>
+      ) : null}
       {content}
       <Chevron color={colors.tertiaryText} size={icons.medium} />
     </Pressable>
@@ -157,7 +182,10 @@ function SettingsSwitch({
 
 export function SettingsScreen() {
   const vm = useSettingsViewModel();
-  const { t, language } = useLocalization();
+  const plusActive = useSubscriptionActive();
+  const { t, language, direction, number } = useLocalization();
+  const scope = useSyncExternalStore(storageScopes.subscribe, storageScopes.snapshot);
+  const preferences = useFocusedResource(loadLearningPreferences);
   const refreshReminder = vm.refreshReminder;
   useFocusEffect(
     useCallback(() => {
@@ -192,10 +220,22 @@ export function SettingsScreen() {
   }
 
   return (
-    <Screen scroll keyboardAware edges={tabScreenEdges}>
+    <Screen scroll keyboardAware>
       <View className="gap-xl">
-        <ScreenHeader title={t('nav.settings')} description={t('settings.description')} />
-        <SettingsAccountCard />
+        <View
+          style={{
+            flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+          }}
+        >
+          <ScreenHeader title={t('nav.settings')} />
+          <IconButton
+            icon={direction === 'rtl' ? ChevronRight : ChevronLeft}
+            label={t('common.back')}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/profile'))}
+          />
+        </View>
         {vm.loading && !settings ? <LoadingState label={t('settings.loading')} /> : null}
         {vm.loadError && !settings ? (
           <ErrorState
@@ -206,20 +246,25 @@ export function SettingsScreen() {
         ) : null}
         {settings ? (
           <>
-            <SettingsSection title={t('settings.appearance')}>
-              <SettingsRow
-                label={t('settings.theme')}
-                detail={t('settings.current', { value: appearance })}
-                onPress={() => router.push('/settings/appearance')}
-              />
-              <SettingsRow
-                label={t('settings.appLanguage')}
-                detail={t(`language.${language}`)}
-                onPress={() => router.push('/settings/language')}
-              />
-            </SettingsSection>
-
             <SettingsSection title={t('settings.study')}>
+              <SettingsRow
+                icon={Target}
+                label={t('profile.dailyGoal')}
+                detail={
+                  preferences.data
+                    ? t('profile.goalValue', {
+                        count: number(dailyGoalForDate(preferences.data, todayForProfile())),
+                      })
+                    : t(preferences.loading ? 'settings.loading' : 'common.unavailable')
+                }
+                onPress={() => router.push('/settings/daily-goal')}
+              />
+              <SettingsRow
+                icon={SlidersHorizontal}
+                label={t('settings.preferences')}
+                detail={t('settings.preferencesDetail')}
+                onPress={() => router.push('/settings/preferences')}
+              />
               <SettingsSwitch
                 label={t('settings.dailyReminder')}
                 value={settings.dailyReminderEnabled}
@@ -298,58 +343,70 @@ export function SettingsScreen() {
               ) : null}
             </SettingsSection>
 
-            <SettingsSection title={t('settings.audio')}>
+            <SettingsSection title={t('settings.soundAppearance')}>
               <SettingsRow
+                icon={Music2}
                 label={t('settings.pronunciation')}
                 detail={t('settings.pronunciationHint')}
                 onPress={() => router.push('/settings/speech')}
               />
-            </SettingsSection>
-
-            <View style={{ display: 'none' }}>
-              <SettingsSection title={t('settings.interaction')}>
-                <SettingsSwitch
-                  label={t('settings.haptics')}
-                  description={t('settings.hapticsHint')}
-                  value={settings.hapticsEnabled}
-                  busy={!!vm.busy.haptics}
-                  onChange={() => void vm.setHaptics(!settings.hapticsEnabled)}
-                />
-                {vm.errors.haptics ? <FeedbackNotice message={t(vm.errors.haptics)} /> : null}
-              </SettingsSection>
-            </View>
-
-            <SettingsSection title={t('settings.yourData')}>
               <SettingsRow
+                icon={Sun}
+                label={t('settings.theme')}
+                detail={t('settings.current', { value: appearance })}
+                onPress={() => router.push('/settings/appearance')}
+              />
+              <SettingsRow
+                icon={Globe}
+                label={t('settings.appLanguage')}
+                detail={t(`language.${language}`)}
+                onPress={() => router.push('/settings/language')}
+              />
+            </SettingsSection>
+            <SettingsSection title={t('settings.subscriptionSection')}>
+              <SettingsRow
+                icon={Sparkles}
+                label={t('profile.plus')}
+                detail={t(plusActive ? 'profile.plusActive' : 'profile.plusHint')}
+                onPress={() => router.push('/settings/subscription')}
+              />
+            </SettingsSection>
+            <SettingsSection title={t('settings.accountData')}>
+              <SettingsRow
+                icon={UserRound}
+                label={t('settings.personal')}
+                detail={t(
+                  scope.mode === 'account' ? 'settings.personalHint' : 'account.loginSignup',
+                )}
+                onPress={() => router.push('/settings/personal')}
+              />
+              <SettingsRow
+                icon={ArrowDownUp}
                 label={t('transfer.title')}
                 detail={t('transfer.description')}
-                onPress={() => router.push('/settings/transfer' as Href)}
+                onPress={() => router.push('/settings/transfer')}
               />
               <SettingsRow
-                label={t('sync.title')}
+                icon={CloudUpload}
+                label={t('settings.backup')}
                 detail={t('sync.description')}
-                onPress={() => router.push('/settings/cloud' as Href)}
+                onPress={() => router.push('/settings/cloud')}
               />
-              <Text variant="bodySmall" tone="secondary" className="py-md">
-                {t('settings.yourDataHint')}
-              </Text>
-            </SettingsSection>
-            <View className="gap-sm">
-              <Text variant="labelLarge" tone="secondary" accessibilityRole="header">
-                {t('settings.about')}
-              </Text>
-              <Text variant="bodySmall" tone="secondary">
-                {config.appName}
-              </Text>
-              <Text variant="bodySmall" tone="secondary">
-                {t('settings.version')} · {config.appVersion ?? t('common.unavailable')}
-              </Text>
-              {config.buildNumber ? (
-                <Text variant="bodySmall" tone="secondary">
-                  {t('settings.build')} · {config.buildNumber}
-                </Text>
+              <SettingsRow
+                icon={CircleHelp}
+                label={t('settings.about')}
+                detail={t('settings.aboutHint')}
+                onPress={() => router.push('/settings/about')}
+              />
+              {scope.mode === 'account' ? (
+                <SettingsRow
+                  icon={LogOut}
+                  label={t('account.logout')}
+                  detail={t('settings.accountSubtitle')}
+                  onPress={() => router.push('/settings/logout')}
+                />
               ) : null}
-            </View>
+            </SettingsSection>
           </>
         ) : null}
         {__DEV__ ? (

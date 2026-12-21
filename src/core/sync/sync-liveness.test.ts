@@ -213,6 +213,7 @@ test('CSV bulk import commits card and initial-state operations and coalesces it
   const f = await fixture();
   const service = createTransferService(f.app, createSqliteRepositories(f.db), {
     csv: csvAdapter,
+    tsv: csvAdapter,
     xlsx: csvAdapter,
     apkg: csvAdapter,
   });

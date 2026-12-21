@@ -1,7 +1,7 @@
 import { Tabs } from 'expo-router';
-import { Platform } from 'react-native';
+import { Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BarChart3, House, Settings2, SquareStack } from 'lucide-react-native';
+import { BarChart3, House, Library, Layers, UserRound } from 'lucide-react-native';
 
 import { useThemeColors } from '@/shared/theme/theme-provider';
 import { useLocalization } from '@/shared/localization/localization-provider';
@@ -11,16 +11,26 @@ import { fontFamilyForWeight } from '@/shared/theme/font';
 export default function TabsLayout() {
   const colors = useThemeColors();
   const insets = useSafeAreaInsets();
-  const { t } = useLocalization();
+  const { t, direction } = useLocalization();
+  const tabs = [
+    { name: 'library', title: 'nav.library', icon: Library },
+    { name: 'decks', title: 'nav.myDecks', icon: Layers },
+    { name: 'index', title: 'nav.home', icon: House },
+    { name: 'analytics', title: 'nav.progress', icon: BarChart3 },
+    { name: 'profile', title: 'nav.profile', icon: UserRound },
+  ] as const;
+  const orderedTabs = direction === 'rtl' ? [...tabs].reverse() : tabs;
   return (
     <Tabs
+      initialRouteName="index"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.secondaryText,
         tabBarStyle: {
           backgroundColor: colors.surface,
-          borderTopWidth: 0,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
           elevation: 0,
           boxShadow: 'none',
           paddingTop: spacing.sm,
@@ -39,47 +49,31 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: t('nav.home'),
-          tabBarAccessibilityLabel: t('nav.tab', { name: t('nav.home') }),
-          tabBarIcon: ({ color, size, focused }) => (
-            <House color={color} size={size} fill={focused ? color : 'none'} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="decks"
-        options={{
-          title: t('nav.decks'),
-          tabBarAccessibilityLabel: t('nav.tab', { name: t('nav.decks') }),
-          tabBarIcon: ({ color, size }) => <SquareStack color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="study"
-        options={{
-          title: t('nav.study'),
-          href: null,
-        }}
-      />
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          title: t('nav.analytics'),
-          tabBarAccessibilityLabel: t('nav.tab', { name: t('nav.analytics') }),
-          tabBarIcon: ({ color, size }) => <BarChart3 color={color} size={size} />,
-        }}
-      />
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: t('nav.settings'),
-          tabBarAccessibilityLabel: t('nav.tab', { name: t('nav.settings') }),
-          tabBarIcon: ({ color, size }) => <Settings2 color={color} size={size} />,
-        }}
-      />
+      {orderedTabs.map(({ name, title, icon: Icon }) => (
+        <Tabs.Screen
+          key={name}
+          name={name}
+          options={{
+            title: t(title),
+            tabBarAccessibilityLabel: t('nav.tab', { name: t(title) }),
+            tabBarIcon: ({ color, size, focused }) => (
+              <View
+                style={{
+                  width: 44,
+                  height: 32,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: 12,
+                  backgroundColor: focused ? colors.primarySoft : 'transparent',
+                }}
+              >
+                <Icon color={color} size={size} strokeWidth={focused ? 2.5 : 1.8} />
+              </View>
+            ),
+          }}
+        />
+      ))}
+      <Tabs.Screen name="study" options={{ title: t('nav.study'), href: null }} />
     </Tabs>
   );
 }

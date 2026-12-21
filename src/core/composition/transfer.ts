@@ -1,5 +1,5 @@
 import { createTransferService } from '@/features/transfer/application/transfer-service';
-import { csvAdapter } from '@/features/transfer/data/csv-adapter';
+import { csvAdapter, tsvAdapter } from '@/features/transfer/data/csv-adapter';
 import { xlsxAdapter } from '@/features/transfer/data/xlsx-adapter';
 import { apkgAdapter } from '@/features/transfer/data/apkg-adapter';
 import { activeApplication } from './application';
@@ -24,6 +24,7 @@ export const transferService = new Proxy({} as ReturnType<typeof createTransferS
     if (!entry || entry.revision !== revision) {
       const service = createTransferService(activeApplication(), scope.value, {
         csv: csvAdapter,
+        tsv: tsvAdapter,
         xlsx: xlsxAdapter,
         apkg: apkgAdapter,
       });

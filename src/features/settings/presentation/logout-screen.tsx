@@ -27,7 +27,7 @@ export function LogoutScreen() {
     };
   }, []);
   const cancel = () => {
-    if (!submitting.current) router.replace('/(tabs)/settings');
+    if (!submitting.current) router.replace('/(tabs)/profile');
   };
   const logout = async (backup: boolean) => {
     if (submitting.current || !syncEngine || scope.phase !== 'ready' || scope.mode !== 'account')
@@ -38,7 +38,7 @@ export function LogoutScreen() {
     setError('');
     try {
       await syncEngine.signOut(backup);
-      if (mounted.current) router.replace('/(tabs)/settings');
+      if (mounted.current) router.replace('/(tabs)/profile');
     } catch (failure) {
       if (mounted.current)
         setError(

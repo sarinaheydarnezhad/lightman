@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
 import { View } from 'react-native';
 import { UserRound } from 'lucide-react-native';
@@ -17,13 +24,21 @@ import { LoadingState } from '@/shared/ui/loading-state';
 import { Text } from '@/shared/ui/text';
 import { SettingsSubscriptionCard } from './settings-subscription-card';
 
-function AccountNameEditor({ profile }: { profile: AccountProfile }) {
+function AccountNameEditor({
+  profile,
+  compact = false,
+  startEditing = false,
+}: {
+  profile: AccountProfile;
+  compact?: boolean;
+  startEditing?: boolean;
+}) {
   const { t, direction } = useLocalization();
   const colors = useThemeColors();
   const textAlign = direction === 'rtl' ? 'right' : 'left';
   const [savedName, setSavedName] = useState(profile.displayName);
   const [name, setName] = useState(profile.displayName);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<'invalid' | 'save' | null>(null);
   const submitting = useRef(false);
@@ -80,32 +95,51 @@ function AccountNameEditor({ profile }: { profile: AccountProfile }) {
             width: heights.button,
             height: heights.button,
             borderRadius: radii.full,
-            backgroundColor: colors.primarySoft,
+            backgroundColor: compact ? colors.surface : colors.primarySoft,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <UserRound size={icons.large} color={colors.primary} />
+          {compact && savedName ? (
+            <Text variant="headingMedium" tone="accent">
+              {Array.from(savedName)[0]}
+            </Text>
+          ) : (
+            <UserRound size={icons.large} color={colors.primary} />
+          )}
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: spacing.xs }}>
-          <Text variant="headingSmall" style={{ textAlign }}>
+          <Text
+            variant="headingSmall"
+            tone={compact ? 'primaryForeground' : 'primaryText'}
+            style={{ textAlign }}
+          >
             {savedName || t('account.noUsername')}
           </Text>
           {profile.phoneNumber || profile.email ? (
             <Text
               variant="bodySmall"
-              tone="secondary"
+              tone={compact ? 'primaryForeground' : 'secondary'}
               style={{ textAlign, writingDirection: 'ltr' }}
             >
               {profile.phoneNumber || profile.email}
             </Text>
           ) : null}
         </View>
+        {compact && !editing ? (
+          <Button
+            label={t('account.editName')}
+            variant="secondary"
+            onPress={() => router.push('/settings/personal')}
+          />
+        ) : null}
       </View>
-      <View
-        testID="account-divider"
-        style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.xs }}
-      />
+      {!compact || editing ? (
+        <View
+          testID="account-divider"
+          style={{ height: 1, backgroundColor: colors.border, marginVertical: spacing.xs }}
+        />
+      ) : null}
       <View className="gap-md">
         {editing ? (
           <>
@@ -136,13 +170,13 @@ function AccountNameEditor({ profile }: { profile: AccountProfile }) {
               }}
             />
           </>
-        ) : (
+        ) : !compact ? (
           <Button
             label={t('account.editName')}
             variant="secondary"
             onPress={() => setEditing(true)}
           />
-        )}
+        ) : null}
         {error === 'save' ? (
           <FeedbackNotice
             message={t('onboarding.nameSaveError')}
@@ -154,7 +188,17 @@ function AccountNameEditor({ profile }: { profile: AccountProfile }) {
   );
 }
 
-function AccountDetails({ userId }: { userId: string }) {
+function AccountDetails({
+  userId,
+  compact,
+  showActions,
+  startEditing,
+}: {
+  userId: string;
+  compact: boolean;
+  showActions: boolean;
+  startEditing: boolean;
+}) {
   const { t } = useLocalization();
   const profile = useFocusedResource(
     useCallback(async () => {
@@ -168,7 +212,12 @@ function AccountDetails({ userId }: { userId: string }) {
     <>
       {profile.loading ? <LoadingState label={t('account.loading')} /> : null}
       {profile.data && !profile.error ? (
-        <AccountNameEditor key={profile.data.displayName} profile={profile.data} />
+        <AccountNameEditor
+          key={profile.data.displayName}
+          profile={profile.data}
+          compact={compact}
+          startEditing={startEditing}
+        />
       ) : null}
       {profile.error ? (
         <FeedbackNotice
@@ -177,17 +226,31 @@ function AccountDetails({ userId }: { userId: string }) {
           retryLabel={t('account.retry')}
         />
       ) : null}
-      <SettingsSubscriptionCard />
-      <Button
-        label={t('account.logout')}
-        variant="destructive"
-        onPress={() => router.push('/settings/logout' as import('expo-router').Href)}
-      />
+      {showActions ? (
+        <>
+          <SettingsSubscriptionCard />
+          <Button
+            label={t('account.logout')}
+            variant="destructive"
+            onPress={() => router.push('/settings/logout' as import('expo-router').Href)}
+          />
+        </>
+      ) : null}
     </>
   );
 }
 
-export function SettingsAccountCard() {
+export function SettingsAccountCard({
+  compact = false,
+  showActions = true,
+  startEditing = false,
+  children,
+}: {
+  compact?: boolean;
+  showActions?: boolean;
+  startEditing?: boolean;
+  children?: ReactNode;
+} = {}) {
   const { t } = useLocalization();
   const colors = useThemeColors();
   const scope = useSyncExternalStore(storageScopes.subscribe, storageScopes.snapshot);
@@ -196,26 +259,47 @@ export function SettingsAccountCard() {
     <Card
       variant="outlined"
       className="gap-md"
-      style={{ backgroundColor: colors.surface, padding: spacing.lg }}
+      style={{
+        backgroundColor: compact ? colors.primary : colors.surface,
+        padding: spacing.lg,
+      }}
       testID="settings-account-card"
     >
       {scope.phase !== 'ready' ? (
         <LoadingState label={t('guest.switching')} />
       ) : userId ? (
-        <AccountDetails key={`${userId}:${scope.revision}`} userId={userId} />
+        <AccountDetails
+          key={`${userId}:${scope.revision}`}
+          userId={userId}
+          compact={compact}
+          showActions={showActions}
+          startEditing={startEditing}
+        />
       ) : (
         <View className="gap-sm">
-          <Text variant="bodySmall" tone="secondary">
+          {compact ? (
+            <Text variant="headingSmall" tone="primaryForeground">
+              {t('profile.guest')}
+            </Text>
+          ) : null}
+          <Text variant="bodySmall" tone={compact ? 'primaryForeground' : 'secondary'}>
             {t('account.purchaseLoginHint')}
           </Text>
-          <Button label={t('account.loginSignup')} onPress={() => router.push('/auth')} />
           <Button
-            label={t('subscription.title')}
-            variant="secondary"
-            onPress={() => router.push('/settings/subscription' as import('expo-router').Href)}
+            label={t('account.loginSignup')}
+            variant={compact ? 'secondary' : 'primary'}
+            onPress={() => router.push('/auth')}
           />
+          {showActions ? (
+            <Button
+              label={t('subscription.title')}
+              variant="secondary"
+              onPress={() => router.push('/settings/subscription' as import('expo-router').Href)}
+            />
+          ) : null}
         </View>
       )}
+      {children}
     </Card>
   );
 }

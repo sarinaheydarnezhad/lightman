@@ -8,6 +8,7 @@ import { xlsxAdapter } from './xlsx-adapter';
 
 const mimeTypes: Record<TransferFormat, string> = {
   csv: 'text/csv',
+  tsv: 'text/tab-separated-values',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   apkg: 'application/octet-stream',
 };
@@ -29,9 +30,16 @@ export async function selectTransferFile(): Promise<{
   if (!asset) return null;
   try {
     const extension = asset.name.split('.').pop()?.toLowerCase();
-    const format: TransferFormat = extension === 'colpkg' ? 'apkg' : (extension as TransferFormat);
-    if (format !== 'csv' && format !== 'xlsx' && format !== 'apkg')
-      throw new Error('Select a CSV, XLSX, XLS, or Anki .apkg/.colpkg file.');
+    const format: TransferFormat =
+      extension === 'colpkg'
+        ? 'apkg'
+        : extension === 'txt'
+          ? 'tsv'
+          : extension === 'xls'
+            ? 'xlsx'
+            : (extension as TransferFormat);
+    if (format !== 'csv' && format !== 'tsv' && format !== 'xlsx' && format !== 'apkg')
+      throw new Error('Select a CSV, TSV, XLSX, XLS, or Anki .apkg/.colpkg file.');
     if ((asset.size ?? 0) > 50 * 1024 * 1024) throw new Error('Files must be smaller than 50 MB.');
     const bytes = asset.file
       ? new Uint8Array(await asset.file.arrayBuffer())

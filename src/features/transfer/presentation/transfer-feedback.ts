@@ -25,6 +25,7 @@ const messages: Record<string, MessageKey> = {
   'Select and preview a file before confirming.': 'transfer.previewExpired',
   'An import is already being saved.': 'transfer.importBusy',
   'Select a CSV, XLSX, XLS, or Anki .apkg/.colpkg file.': 'transfer.selectFormat',
+  'Select a CSV, TSV, XLSX, XLS, or Anki .apkg/.colpkg file.': 'transfer.selectFormat',
   'Choose a folder to save the export.': 'transfer.chooseFolder',
   'File sharing is unavailable on this device.': 'transfer.sharingUnavailable',
   'Export is incomplete because a card needs integrity repair. Original records and history were retained; preserve the database before controlled recovery.':

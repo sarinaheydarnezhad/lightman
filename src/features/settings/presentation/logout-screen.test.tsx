@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render as renderNative,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { syncEngine } from '@/core/composition/sync';
@@ -9,6 +15,15 @@ import { LogoutNotice } from '@/features/auth/presentation/logout-notice';
 import { LocalizationProvider } from '@/shared/localization/localization-provider';
 import { translate } from '@/shared/localization/localization';
 import { CloudError } from '@/core/sync/cloud-client';
+import type { ReactElement } from 'react';
+
+function render(content: ReactElement) {
+  return renderNative(content, {
+    wrapper: ({ children }) => (
+      <LocalizationProvider language="en">{children}</LocalizationProvider>
+    ),
+  });
+}
 
 let mockScope: StorageState = { phase: 'ready', mode: 'account', userId: 'account', revision: 1 };
 let mockResult: LogoutResult | null = null;
@@ -68,7 +83,7 @@ test('logout confirmation presents explicit choices and cancellation changes no 
   expect(screen.getByRole('button', { name: 'Log Out Without Backing Up' })).toBeTruthy();
   fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(engine.signOut).not.toHaveBeenCalled();
-  expect(router.replace).toHaveBeenCalledWith('/(tabs)/settings');
+  expect(router.replace).toHaveBeenCalledWith('/(tabs)/profile');
 });
 
 test('missing backup configuration explains the server failure and leaves backup-and-logout retry available', async () => {
@@ -160,7 +175,7 @@ test('verified backup choice shows progress, blocks duplicate submissions and th
   await act(async () => {
     finish({ ...result, synchronized: true, serverRevoked: true });
   });
-  expect(router.replace).toHaveBeenCalledWith('/(tabs)/settings');
+  expect(router.replace).toHaveBeenCalledWith('/(tabs)/profile');
 });
 
 test('backup failure makes no success claim; proceeding requires the explicit without-backup action', async () => {
@@ -173,7 +188,7 @@ test('backup failure makes no success claim; proceeding requires the explicit wi
   expect(mockScope.mode).toBe('account');
   fireEvent.press(screen.getByRole('button', { name: 'Log Out Without Backing Up' }));
   await waitFor(() => expect(engine.signOut).toHaveBeenLastCalledWith(false));
-  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(tabs)/settings'));
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/(tabs)/profile'));
 });
 
 test('unavailable sync disables backup and logout without backup remains available', async () => {

@@ -66,6 +66,7 @@ test('imports a genuine modern Anki package through preview and confirmation', a
   });
   const service = createTransferService(app, repositories, {
     csv: csvAdapter,
+    tsv: csvAdapter,
     xlsx: xlsxAdapter,
     apkg: apkgAdapter,
   });
@@ -115,6 +116,7 @@ describe.each(adapters)('%s adapter', (_name, adapter) => {
     });
     const service = createTransferService(app, repositories, {
       csv: adapter,
+      tsv: adapter,
       xlsx: adapter,
       apkg: adapter,
     });

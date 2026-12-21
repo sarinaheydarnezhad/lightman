@@ -181,7 +181,7 @@ function GuestDataContent({ embedded }: { embedded: boolean }) {
     setError('');
     try {
       await syncEngine.signOut();
-      if (mounted.current) router.replace('/(tabs)/settings');
+      if (mounted.current) router.replace('/(tabs)/profile');
     } catch (failure) {
       if (mounted.current)
         setError(guestTransferFeedback(failure, language, t, 'migration.failure'));
@@ -332,7 +332,7 @@ function GuestDataContent({ embedded }: { embedded: boolean }) {
             <>
               <Button
                 label={t('migration.discard')}
-                variant="destructiveSecondary"
+                variant="destructive"
                 disabled={busy}
                 onPress={() => {
                   if (!submitting.current) setConfirmDiscard(true);

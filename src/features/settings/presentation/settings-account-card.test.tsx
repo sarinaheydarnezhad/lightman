@@ -399,6 +399,18 @@ test('cancelling name edits discards the draft without updating the backend', as
   expect(screen.getByLabelText('Your name').props.value).toBe(account.displayName);
 });
 
+test('personal information opens the name editor while the phone remains read-only', async () => {
+  mockState = { phase: 'ready', mode: 'account', userId: account.id, revision: 1 };
+  render(<SettingsAccountCard showActions={false} startEditing />);
+  expect(await screen.findByDisplayValue(account.displayName)).toBeTruthy();
+  expect(screen.getByText(account.phoneNumber!)).toBeTruthy();
+  expect(screen.queryByDisplayValue(account.phoneNumber!)).toBeNull();
+  fireEvent.changeText(screen.getByLabelText('Your name'), 'Sara');
+  fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+  await screen.findByText('Sara');
+  expect(engine.updateAccountName).toHaveBeenCalledWith('Sara');
+});
+
 test.each(['', '   ', 'a'.repeat(121)])('invalid name edits are not saved: %j', async (name) => {
   mockState = { phase: 'ready', mode: 'account', userId: account.id, revision: 1 };
   render(<SettingsAccountCard />);
