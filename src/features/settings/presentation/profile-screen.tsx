@@ -1,3 +1,4 @@
+import { database } from '@/core/composition/repositories';
 import { useCallback } from 'react';
 import { router } from 'expo-router';
 import { Settings } from 'lucide-react-native';
@@ -20,6 +21,14 @@ import { SettingsSubscriptionCard } from './settings-subscription-card';
 
 export function ProfileScreen() {
   const { t, number, direction } = useLocalization();
+  const algorithm = useFocusedResource(
+    useCallback(async () => {
+      const result = await database?.execute(
+        'SELECT learning_algorithm FROM user_settings WHERE id = 1',
+      );
+      return result?.rows[0]?.learning_algorithm === 'sm2' ? 'SM-2' : t('profile.leitner');
+    }, [t]),
+  );
   const preferences = useFocusedResource(loadLearningPreferences);
   const summary = useFocusedResource(useCallback(() => application.getAnalyticsWindow(7), []));
   const today = summary.data?.today ?? todayForProfile();
@@ -61,6 +70,7 @@ export function ProfileScreen() {
             ) : null}
           </View>
         </SettingsAccountCard>
+        {algorithm.data && <Chip label={t('profile.algorithm', { name: algorithm.data })} />}
         <SettingsSubscriptionCard profile />
         {preferences.loading && !preferences.data ? (
           <LoadingState label={t('settings.loading')} />

@@ -1,3 +1,4 @@
+import { PracticePanel } from '@/features/study/presentation/practice-panel';
 import { router } from 'expo-router';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
 import { ChevronLeft, ChevronRight, Clock3, Layers3 } from 'lucide-react-native';
@@ -27,11 +28,7 @@ export function HomeScreen() {
   const spaciousText = fontScale > 1.3 || width < 350;
   const home = useHomeViewModel();
   const study = useStartStudy();
-  const totalToday = home.reviewedToday + home.dueCount;
-  const studyProgress =
-  totalToday > 0
-    ? home.reviewedToday / totalToday
-    : 0;
+  const studyProgress = Math.min(1, home.reviewedToday / home.dailyGoal);
   const BrowseChevron = direction === 'rtl' ? ChevronLeft : ChevronRight;
 
   function openDeck(deckId: string) {
@@ -45,8 +42,7 @@ export function HomeScreen() {
           className="items-center gap-sm"
           style={{
             flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
-            minHeight: spaciousText ? undefined : 138,
-            marginBottom: spaciousText ? 0 : -24,
+            minHeight: spaciousText ? undefined : 98,
           }}
         >
           <View className="min-w-0 flex-1">
@@ -56,7 +52,7 @@ export function HomeScreen() {
             <View
               pointerEvents="none"
               importantForAccessibility="no-hide-descendants"
-              style={{ width: 142, height: 146, alignSelf: 'flex-end' }}
+              style={{ width: 106, height: 108, alignSelf: 'flex-end' }}
             >
               <StudyIllustration />
             </View>
@@ -94,6 +90,9 @@ export function HomeScreen() {
                 </View>
                 <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
                   <StudyEmblem progress={studyProgress} />
+                  <Text align="center" tone="secondary">
+                    {number(home.reviewedToday)} / {number(home.dailyGoal)}
+                  </Text>
                 </View>
               </View>
               {home.dueCount > 0 ? (
@@ -122,6 +121,7 @@ export function HomeScreen() {
                 ) : null}
               </FeedbackNotice>
             ) : null}
+            <PracticePanel />
             <Card style={{ padding: 18 }}>
               <View className="gap-lg" style={{ flexDirection: spaciousText ? 'column' : 'row' }}>
                 <View className="min-w-0 flex-1 flex-row items-center gap-md">

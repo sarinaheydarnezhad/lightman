@@ -55,19 +55,18 @@ test('each deck uses its persisted scheduler for creation, study, events, status
     presentationId: item.presentationId,
     result: 'success',
   });
-  expect(await app.getCardReviewStatus(custom.id)).toEqual({ key: 'recalled', label: 'recalled' });
+  expect(await app.getCardReviewStatus(custom.id)).toMatchObject({ key: 'learning', label: 'Learning' });
   expect((await app.listReviewEvents())[0]).toMatchObject({
     schedulerId: testScheduler.id,
     previousState: 'new',
     newState: 'recalled',
   });
   expect(await app.getDeckDistribution('custom')).toMatchObject({
-    schedulerId: testScheduler.id,
-    sections: [{ count: 0 }, { count: 1 }, { count: 0 }],
+    schedulerId: 'learning',
+    sections: [{ count: 0 }, { count: 1 }, { count: 0 }, { count: 0 }],
   });
   expect((await app.getAnalyticsWindow()).distribution.map((group) => group.schedulerId)).toEqual([
-    'leitner',
-    testScheduler.id,
+    'learning',
   ]);
   expect(
     await app.getRetentionRate({ from: '2026-09-24' as never, to: '2026-09-24' as never }),

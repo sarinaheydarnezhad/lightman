@@ -37,6 +37,7 @@ test('SQLite deck repository maps CRUD rows and preserves domain rules', async (
     archivedAt: instant('2026-09-24T12:00:00.000Z'),
   });
   const database = new ScriptedDatabase([
+    { rows: [{ learning_algorithm: 'leitner' }], rowsAffected: 1 },
     { rows: [], rowsAffected: 1 },
     { rows: [deckRow(deck)], rowsAffected: 1 },
     { rows: [deckRow(deck)], rowsAffected: 1 },

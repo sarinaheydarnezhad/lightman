@@ -1,7 +1,24 @@
 import type { ImportRecord, ParsedImport, TransferCard } from '../domain/transfer';
 
-export const headers = ['Deck', 'Front', 'Back', 'Phonetic', 'Category', 'Examples'] as const;
-type Field = 'deckName' | 'frontText' | 'meaning' | 'phonetic' | 'category' | 'examples';
+export const headers = [
+  'Deck',
+  'Front',
+  'Back',
+  'Phonetic',
+  'Category',
+  'Examples',
+  'Article',
+  'Plural',
+] as const;
+type Field =
+  | 'deckName'
+  | 'frontText'
+  | 'meaning'
+  | 'phonetic'
+  | 'category'
+  | 'examples'
+  | 'article'
+  | 'plural';
 
 export function recognizedHeader(value: string): Field | undefined {
   const aliases: Record<string, Field> = {
@@ -17,6 +34,8 @@ export function recognizedHeader(value: string): Field | undefined {
     pronunciation: 'phonetic',
     category: 'category',
     examples: 'examples',
+    article: 'article',
+    plural: 'plural',
   };
   return aliases[
     value
@@ -81,6 +100,8 @@ export function tableToImport(
           deckName: values.deckName?.trim() || fallbackDeck,
           frontText: values.frontText ?? '',
           meaning: values.meaning ?? '',
+          ...(values.article ? { article: values.article } : {}),
+          ...(values.plural ? { plural: values.plural } : {}),
           phonetic: values.phonetic || null,
           category: values.category || null,
           examples,
@@ -105,6 +126,8 @@ export function transferToTable(cards: readonly TransferCard[]): string[][] {
       card.phonetic ?? '',
       card.category ?? '',
       JSON.stringify(card.examples),
+      card.article ?? '',
+      card.plural ?? '',
       ...extraHeaders.map((key) => card.extra?.[key] ?? ''),
     ]),
   ];

@@ -252,13 +252,14 @@ export class SyncStore {
     const missing = await this.database.execute(
       `
       SELECT 'deck' AS kind FROM decks d LEFT JOIN sync_entity_versions v
-        ON v.entity_type = 'deck' AND v.entity_id = d.id WHERE v.server_version IS NULL
+        ON v.entity_type = 'deck' AND v.entity_id = d.id WHERE d.collection_id IS NULL AND v.server_version IS NULL
       UNION ALL SELECT 'card' FROM cards c LEFT JOIN sync_entity_versions v
-        ON v.entity_type = 'card' AND v.entity_id = c.id WHERE v.server_version IS NULL
+        ON v.entity_type = 'card' AND v.entity_id = c.id WHERE v.server_version IS NULL AND c.deck_id IN (SELECT id FROM decks WHERE collection_id IS NULL)
       UNION ALL SELECT 'reviewEvent' FROM review_events e LEFT JOIN sync_review_versions v
-        ON v.event_id = e.id WHERE v.server_version IS NULL
+        ON v.event_id = e.id WHERE v.server_version IS NULL AND e.deck_id IN (SELECT id FROM decks WHERE collection_id IS NULL)
       UNION ALL SELECT 'reviewState' FROM card_review_state s
-        WHERE NOT EXISTS (SELECT 1 FROM sync_entity_versions v WHERE v.entity_type = 'reviewState' AND v.entity_id = s.card_id)
+        WHERE s.card_id IN (SELECT c.id FROM cards c JOIN decks d ON d.id = c.deck_id WHERE d.collection_id IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM sync_entity_versions v WHERE v.entity_type = 'reviewState' AND v.entity_id = s.card_id)
         AND NOT EXISTS (SELECT 1 FROM review_events e JOIN sync_review_versions v ON v.event_id = e.id WHERE e.card_id = s.card_id)
       UNION ALL SELECT 'settings' FROM user_settings s
         WHERE NOT EXISTS (SELECT 1 FROM sync_entity_versions v WHERE v.entity_type = 'settings' AND v.entity_id = ?)
@@ -273,7 +274,7 @@ export class SyncStore {
       );
     const decks = (
       await this.database.execute(
-        'SELECT id, name, review_system FROM decks WHERE archived_at IS NULL',
+        'SELECT id, name, review_system FROM decks WHERE collection_id IS NULL AND archived_at IS NULL',
       )
     ).rows;
     const remoteDecks = (await cloud.ownedDecks()).filter((deck) => !deck.archivedAtUtc);
@@ -414,6 +415,53 @@ export class SyncStore {
       )
         throw new Error('Invalid server cursor.');
       await transaction.execute('UPDATE sync_account SET applying_remote = 1 WHERE id = 1');
+      for (const source of page.librarySources ?? []) {
+        const time = new Date().toISOString();
+        await transaction.execute(
+          `INSERT INTO decks (id, name, description, language, text_alignment, typography_size,
+             review_system, created_at, updated_at, archived_at, collection_id)
+           VALUES (?, ?, '', ?, 'ltr', 'medium', ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+          [
+            source.deckId,
+            source.deckName,
+            source.language,
+            source.reviewSystem,
+            time,
+            time,
+            time,
+            source.collectionId,
+          ],
+        );
+        const deck = await transaction.execute('SELECT collection_id FROM decks WHERE id = ?', [
+          source.deckId,
+        ]);
+        if (deck.rows[0]?.collection_id !== source.collectionId)
+          throw new Error('Library deck identity conflict.');
+        await transaction.execute(
+          `INSERT INTO cards (id, deck_id, front_text, meaning, article, plural, phonetic, category,
+             examples_json, created_at, updated_at, archived_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING`,
+          [
+            source.cardId,
+            source.deckId,
+            source.frontText,
+            source.meaning,
+            source.article,
+            source.plural,
+            source.phonetic,
+            source.category,
+            source.examplesJson,
+            time,
+            time,
+            time,
+          ],
+        );
+        const card = await transaction.execute('SELECT deck_id FROM cards WHERE id = ?', [
+          source.cardId,
+        ]);
+        if (card.rows[0]?.deck_id !== source.deckId)
+          throw new Error('Library card identity conflict.');
+      }
       const affectedReviews = new Set<string>();
       for (const checkpoint of page.reviewCheckpoints ?? []) {
         if (
@@ -524,7 +572,7 @@ export class SyncStore {
            ON CONFLICT(id) DO UPDATE SET name = excluded.name, description = excluded.description,
              language = excluded.language, text_alignment = excluded.text_alignment,
              typography_size = excluded.typography_size, review_system = excluded.review_system,
-             updated_at = MAX(decks.created_at, excluded.updated_at)`,
+             archived_at = excluded.archived_at, updated_at = MAX(decks.created_at, excluded.updated_at)`,
         [
           change.entityId,
           field(payload, 'name'),
@@ -548,15 +596,17 @@ export class SyncStore {
       }
       validateCardContent(payload as unknown as Parameters<typeof validateCardContent>[0]);
       await transaction.execute(
-        `INSERT INTO cards (id, deck_id, front_text, meaning, phonetic, category, examples_json, created_at, updated_at, archived_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(id) DO UPDATE SET front_text = excluded.front_text, meaning = excluded.meaning,
+        `INSERT INTO cards (id, deck_id, front_text, article, plural, meaning, phonetic, category, examples_json, created_at, updated_at, archived_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET front_text = excluded.front_text, article = excluded.article, plural = excluded.plural, meaning = excluded.meaning,
              phonetic = excluded.phonetic, category = excluded.category, examples_json = excluded.examples_json,
              updated_at = MAX(cards.created_at, excluded.updated_at)`,
         [
           change.entityId,
           field(payload, 'deckId'),
           field(payload, 'frontText'),
+          optionalField(payload, 'article'),
+          optionalField(payload, 'plural'),
           field(payload, 'meaning'),
           optionalField(payload, 'phonetic'),
           optionalField(payload, 'category'),

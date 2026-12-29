@@ -97,17 +97,17 @@ test('local study does not wait for an in-flight metadata refresh', async () => 
   expect(fetch.mock.calls.map(([operation]) => operation)).toEqual([undefined]);
 });
 
-function response(time: number, plus = false, decks = 1, cards = 50): Entitlements {
+function response(time: number, plus = false, decks = 1, cards = 120): Entitlements {
   return {
     currentPlan: plus ? 'Plus' : 'Free',
     isActive: plus,
     startsAtUtc: plus ? new Date(time - 1000).toISOString() : null,
     expiresAtUtc: plus ? new Date(time + 60_000).toISOString() : null,
-    limits: plus ? { decks: null, cards: null } : { decks: 1, cards: 50 },
+    limits: plus ? { decks: null, cards: null } : { decks: null, cards: 120 },
     features: { unlimitedDecks: plus, unlimitedCards: plus },
     isPurchasable: false,
     purchaseSupported: false,
-    withinFreeTierLimits: decks <= 1 && cards <= 50,
+    withinFreeTierLimits: cards <= 120,
     usage: { decks, cards },
     validatedAtUtc: new Date(time).toISOString(),
   };
@@ -121,7 +121,7 @@ async function sqlite(userId = '') {
   return { database, repositories: createSqliteRepositories(database) };
 }
 
-test('guest has offline creation, edit and study at exactly one deck/fifty cards; excess creation preserves all data', async () => {
+test('guest has offline creation, edit and study at exactly 120 cards; excess creation preserves all data', async () => {
   const { database, repositories } = await sqlite();
   const fetch = jest.fn();
   const access = new LearningAccessController({
@@ -138,17 +138,17 @@ test('guest has offline creation, edit and study at exactly one deck/fifty cards
     access,
   );
   const deck = await app.createDeck(makeDeck());
-  for (let index = 0; index < 50; index++) await app.createCard({ ...makeCard(), deckId: deck.id });
+  for (let index = 0; index < 120; index++) await app.createCard({ ...makeCard(), frontText: String(index), deckId: deck.id });
   const session = await app.startStudySession(all);
-  expect(session.initialQueue).toHaveLength(50);
-  await expect(app.createDeck(makeDeck())).rejects.toMatchObject({ code: 'free-tier-limit' });
+  expect(session.initialQueue).toHaveLength(120);
+  await expect(app.createDeck(makeDeck())).resolves.toBeDefined();
   await expect(app.createCard({ ...makeCard(), deckId: deck.id })).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   await expect(app.updateDeck(deck.id, { name: 'Edited' })).resolves.toMatchObject({
     name: 'Edited',
   });
-  expect(await repositories.cards.countByDeck(deck.id)).toBe(50);
+  expect(await repositories.cards.countByDeck(deck.id)).toBe(120);
   expect(fetch).not.toHaveBeenCalled();
   const store = await database.execute('SELECT user_id FROM sync_account');
   expect(store.rows[0]?.user_id).toBe('');
@@ -157,7 +157,7 @@ test('guest has offline creation, edit and study at exactly one deck/fifty cards
 test.each(['deck', 'card', 'study'] as const)(
   'free authenticated %s uses local quantities independently of cloud usage',
   async (operation) => {
-    const fetch = jest.fn(async () => response(Date.now(), false, 2, 51));
+    const fetch = jest.fn(async () => response(Date.now(), false, 2, 121));
     const access = new LearningAccessController({
       userId: owner,
       usage: async () => ({ decks: 0, cards: 0 }),
@@ -177,7 +177,7 @@ test('real SQLite Plus creation and review above free limits fall back at expiry
     userId: owner,
     usage: localLearningUsage(repositories),
     online: async () => true,
-    fetch: async () => response(Date.now(), active, 2, 51),
+    fetch: async () => response(Date.now(), active, 2, 121),
     writeCache: (cache) => writeEntitlementCache(database, owner, cache),
   });
   const app = createApplication(
@@ -191,7 +191,7 @@ test('real SQLite Plus creation and review above free limits fall back at expiry
   await access.refresh();
   const deck = await app.createDeck(makeDeck());
   await app.createDeck(makeDeck());
-  for (let index = 0; index < 51; index++) await app.createCard({ ...makeCard(), deckId: deck.id });
+  for (let index = 0; index < 121; index++) await app.createCard({ ...makeCard(), frontText: String(index), deckId: deck.id });
   const session = await app.startStudySession(all);
   const item = (await app.getCurrentStudyItem(session.id))!;
   await app.submitStudyAnswer({
@@ -223,11 +223,10 @@ test('real SQLite Plus creation and review above free limits fall back at expiry
         result: 'success',
       }),
     () => app.createCard({ ...makeCard(), deckId: deck.id }),
-    () => app.createDeck(makeDeck()),
   ])
     await expect(action()).rejects.toMatchObject({ code: 'free-tier-limit' });
   expect(await app.listDecks()).toHaveLength(2);
-  expect(await app.listCardsForDeck(deck.id)).toHaveLength(51);
+  expect(await app.listCardsForDeck(deck.id)).toHaveLength(121);
   expect(await app.listReviewEvents()).toHaveLength(1);
   expect(await app.getReviewState(item.cardId)).toEqual(previousState);
   await expect(app.updateCard(item.cardId, { meaning: 'Edited' })).resolves.toMatchObject({
@@ -240,7 +239,7 @@ test('real SQLite Plus creation and review above free limits fall back at expiry
     apkg: csvAdapter,
   });
   expect((await transfer.export('csv')).length).toBeGreaterThan(0);
-  await expect(repositories.decks.create(makeDeck({ id: 'direct' }))).rejects.toMatchObject({
+  await expect(repositories.cards.create(makeCard({ id: 'direct', deckId: deck.id }))).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   await expect(repositories.reviews.saveState({ ...previousState!, box: 3 })).rejects.toMatchObject(
@@ -255,10 +254,10 @@ test('offline Plus is explicitly provisional and expires at the server-relative 
   let online = true;
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     now: () => time,
     online: async () => online,
-    fetch: async () => response(start, true, 2, 51),
+    fetch: async () => response(start, true, 2, 121),
   });
   await access.refresh();
   await access.assertAllowed('study');
@@ -272,13 +271,13 @@ test('offline Plus is explicitly provisional and expires at the server-relative 
   await expect(access.assertAllowed('study')).rejects.toMatchObject({ code: 'free-tier-limit' });
   const unknown = new LearningAccessController({
     userId: other,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     online: async () => false,
   });
   await expect(unknown.assertAllowed('study')).rejects.toMatchObject({ code: 'free-tier-limit' });
   const free = new LearningAccessController({
     userId: other,
-    usage: async () => ({ decks: 1, cards: 50 }),
+    usage: async () => ({ decks: 1, cards: 120 }),
     online: async () => false,
   });
   await expect(free.assertAllowed('study')).resolves.toBeUndefined();
@@ -289,12 +288,12 @@ test('stale responses and network errors preserve access until expiry; clock rol
   let time = Date.now();
   const initial = time;
   const fetch = jest.fn(async () => ({
-    ...response(initial, true, 2, 51),
+    ...response(initial, true, 2, 121),
     expiresAtUtc: new Date(initial + 86_400_000).toISOString(),
   }));
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     now: () => time,
     online: async () => true,
     fetch,
@@ -303,7 +302,7 @@ test('stale responses and network errors preserve access until expiry; clock rol
   await access.assertAllowed('study');
   time = initial + 1000;
   fetch.mockResolvedValue({
-    ...response(initial - 1, true, 2, 51),
+    ...response(initial - 1, true, 2, 121),
     expiresAtUtc: new Date(initial + 86_400_000).toISOString(),
   });
   await access.refresh();
@@ -323,9 +322,9 @@ test.each([401, 403])(
     const time = Date.now();
     const access = new LearningAccessController({
       userId: owner,
-      usage: async () => ({ decks: 2, cards: 51 }),
+      usage: async () => ({ decks: 2, cards: 121 }),
       online: async () => true,
-      readCache: async () => serverEntitlementCache(response(time, true, 2, 51), time),
+      readCache: async () => serverEntitlementCache(response(time, true, 2, 121), time),
       writeCache,
       fetch: async () => {
         throw Object.assign(new Error('Server denied access'), { status });
@@ -351,7 +350,7 @@ test('late responses after switching accounts cannot cache or expose permissions
   );
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     online: async () => true,
     fetch,
     writeCache,
@@ -362,7 +361,7 @@ test('late responses after switching accounts cannot cache or expose permissions
   const operation = access.refresh('study');
   while (!fetch.mock.calls.length) await Promise.resolve();
   selected = false;
-  resolve(response(Date.now(), true, 2, 51));
+  resolve(response(Date.now(), true, 2, 121));
   await expect(operation).rejects.toThrow('Account changed');
   expect(writeCache).not.toHaveBeenCalled();
   expect(access.snapshot().entitlements).toBeNull();
@@ -379,7 +378,7 @@ test('a late paid response cannot reverse a concurrent server rejection for the 
   );
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     online: async () => true,
     fetch,
     writeCache,
@@ -387,7 +386,7 @@ test('a late paid response cannot reverse a concurrent server rejection for the 
   const request = access.refresh('study');
   while (!fetch.mock.calls.length) await Promise.resolve();
   await access.invalidate('Server rejected this subscription.');
-  resolve(response(Date.now(), true, 2, 51));
+  resolve(response(Date.now(), true, 2, 121));
   await expect(request).rejects.toMatchObject({ code: 'unavailable' });
   expect(writeCache).toHaveBeenCalledTimes(1);
   expect(writeCache).toHaveBeenCalledWith(null);
@@ -398,12 +397,12 @@ test('an identical replayed server timestamp cannot renew paid access forever', 
   let time = Date.now();
   const start = time;
   const paid = {
-    ...response(start, true, 2, 51),
+    ...response(start, true, 2, 121),
     expiresAtUtc: new Date(start + 86_400_000).toISOString(),
   };
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     now: () => time,
     online: async () => true,
     fetch: async () => paid,
@@ -426,13 +425,13 @@ test('invalidation while restoring an offline cache cannot resurrect the old pai
   const now = Date.now();
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     online: async () => false,
     readCache,
   });
   const refresh = access.refresh();
   await access.invalidate('Access revoked.');
-  resolve(serverEntitlementCache(response(now, true, 2, 51), now));
+  resolve(serverEntitlementCache(response(now, true, 2, 121), now));
   await expect(refresh).rejects.toMatchObject({ code: 'unavailable' });
   expect(access.snapshot().entitlements).toBeNull();
   await expect(access.assertAllowed('study')).rejects.toMatchObject({ code: 'free-tier-limit' });
@@ -443,13 +442,13 @@ test('request latency cannot extend a Plus subscription past its server-relative
   const start = time;
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     now: () => time,
     online: async () => true,
     fetch: async () => {
       time = start + 1001;
       return {
-        ...response(start, true, 2, 51),
+        ...response(start, true, 2, 121),
         expiresAtUtc: new Date(start + 1000).toISOString(),
       };
     },
@@ -471,17 +470,18 @@ test('account-scoped cache survives restart without authorizing guests or anothe
   const repositories = createSqliteRepositories(restored);
   await repositories.decks.create(makeDeck());
   await repositories.decks.create(makeDeck({ id: 'second' }));
+  for (let index = 0; index < 120; index++) await repositories.cards.create(makeCard({ id: String(index) }));
   await restored.execute('UPDATE sync_account SET user_id = ? WHERE id = 1', [other]);
-  await expect(repositories.decks.create(makeDeck({ id: 'third' }))).rejects.toMatchObject({
+  await expect(repositories.cards.create(makeCard({ id: 'third' }))).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   await restored.execute("UPDATE sync_account SET user_id = '' WHERE id = 1");
-  await expect(repositories.decks.create(makeDeck({ id: 'guest' }))).rejects.toMatchObject({
+  await expect(repositories.cards.create(makeCard({ id: 'guest' }))).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   await restored.execute('UPDATE sync_account SET user_id = ? WHERE id = 1', [owner]);
   await restored.execute('UPDATE local_entitlements SET valid_until_ms = 0');
-  await expect(repositories.decks.create(makeDeck({ id: 'expired' }))).rejects.toMatchObject({
+  await expect(repositories.cards.create(makeCard({ id: 'expired' }))).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   expect(await repositories.decks.list()).toHaveLength(2);
@@ -491,14 +491,14 @@ test('a week-old subscription and legacy cache support offline decks, study and 
   const { database, repositories } = await sqlite(owner);
   const weekAgo = Date.now() - 7 * 86_400_000;
   const paid = {
-    ...response(weekAgo, true, 2, 51),
+    ...response(weekAgo, true, 2, 121),
     expiresAtUtc: new Date(weekAgo + 30 * 86_400_000).toISOString(),
   };
   await writeEntitlementCache(database, owner, serverEntitlementCache(paid, weekAgo));
   await repositories.decks.create(makeDeck());
   await repositories.decks.create(makeDeck({ id: 'second' }));
-  for (let index = 0; index < 51; index++) {
-    await repositories.cards.create(makeCard({ id: `card-${index}` }));
+  for (let index = 0; index < 121; index++) {
+    await repositories.cards.create(makeCard({ id: `card-${index}`, frontText: String(index) }));
     await repositories.reviews.saveState(makeState({ cardId: `card-${index}` }));
   }
   // Simulate an installation upgrading from the former five-minute cache.
@@ -519,7 +519,7 @@ test('a week-old subscription and legacy cache support offline decks, study and 
   const app = createApplication(local, fixedClock, sequenceIds(), undefined, undefined, access);
   expect((await app.getHomeSummary()).decks).toHaveLength(2);
   const session = await app.startStudySession(all);
-  expect(session.initialQueue).toHaveLength(51);
+  expect(session.initialQueue).toHaveLength(121);
   const item = (await app.getCurrentStudyItem(session.id))!;
   await app.submitStudyAnswer({
     sessionId: session.id,
@@ -561,12 +561,12 @@ test('legacy Free status remains available offline after upgrading the five-minu
   await installFreeTierGuards(database);
   const access = new LearningAccessController({
     userId: owner,
-    usage: async () => ({ decks: 1, cards: 50 }),
+    usage: async () => ({ decks: 1, cards: 120 }),
     readCache: () => readEntitlementCache(database, owner),
   });
   await access.assertAllowed('study');
   expect(access.snapshot().entitlements?.currentPlan).toBe('Free');
-  await expect(access.assertAllowed('deck')).rejects.toMatchObject({ code: 'free-tier-limit' });
+  await expect(access.assertAllowed('deck')).resolves.toBeUndefined();
 });
 
 test('SQLite and local access use the same expiry for server timestamps with fractional seconds', async () => {
@@ -592,7 +592,7 @@ test('SQLite and local access use the same expiry for server timestamps with fra
 test('SQLite cache writers cannot renew a replayed lease or overwrite a newer free response, including competing writers', async () => {
   const { database } = await sqlite(owner);
   const now = Date.now();
-  const paid = response(now, true, 2, 51);
+  const paid = response(now, true, 2, 121);
   const original = await writeEntitlementCache(database, owner, serverEntitlementCache(paid, now));
   const replay = await writeEntitlementCache(
     database,
@@ -600,13 +600,13 @@ test('SQLite cache writers cannot renew a replayed lease or overwrite a newer fr
     serverEntitlementCache(paid, now + 1000),
   );
   expect(replay?.validUntil).toBe(original?.validUntil);
-  const newerFree = response(now + 2000, false, 2, 51);
+  const newerFree = response(now + 2000, false, 2, 121);
   await Promise.all([
     writeEntitlementCache(database, owner, serverEntitlementCache(newerFree, now + 2000)),
     writeEntitlementCache(
       database,
       owner,
-      serverEntitlementCache(response(now + 1000, true, 2, 51), now + 1000),
+      serverEntitlementCache(response(now + 1000, true, 2, 121), now + 1000),
     ),
   ]);
   expect((await readEntitlementCache(database, owner))?.entitlements.currentPlan).toBe('Free');
@@ -614,7 +614,7 @@ test('SQLite cache writers cannot renew a replayed lease or overwrite a newer fr
     writeEntitlementCache(
       database,
       owner,
-      serverEntitlementCache(response(now + 2000, true, 2, 51), now + 2000),
+      serverEntitlementCache(response(now + 2000, true, 2, 121), now + 2000),
     ),
   ).rejects.toMatchObject({ code: 'unavailable' });
   await database.execute("UPDATE local_entitlements SET response_json = 'corrupt cache'");
@@ -630,8 +630,8 @@ test('SQLite cache writers cannot renew a replayed lease or overwrite a newer fr
 test('bulk import preflight rejects an over-limit dataset without partial content and legacy guest excess blocks study, not editing/export', async () => {
   const repositories = makeRepositories();
   await repositories.decks.create(makeDeck());
-  for (let index = 0; index < 49; index++) {
-    await repositories.cards.create(makeCard({ id: `card-${index}` }));
+  for (let index = 0; index < 119; index++) {
+    await repositories.cards.create(makeCard({ id: `card-${index}`, frontText: String(index) }));
     await repositories.reviews.saveState(makeState({ cardId: `card-${index}` }));
   }
   const app = createApplication(repositories, fixedClock, sequenceIds());
@@ -647,11 +647,15 @@ test('bulk import preflight rejects an over-limit dataset without partial conten
     'test.csv',
   );
   await expect(transfer.confirm(preview)).rejects.toMatchObject({ code: 'free-tier-limit' });
-  expect(await repositories.cards.countByDeck('deck-1')).toBe(49);
+  expect(await repositories.cards.countByDeck('deck-1')).toBe(119);
   await repositories.decks.create(makeDeck({ id: 'legacy-excess' }));
+  for (const id of ['extra-a', 'extra-b']) {
+    await repositories.cards.create(makeCard({ id, deckId: 'legacy-excess', frontText: id }));
+    await repositories.reviews.saveState(makeState({ cardId: id }));
+  }
   expect((await app.getHomeSummary()).decks).toHaveLength(2);
   expect(await app.previewStudyQueue({ scope: all, targetDate: makeState().dueDate })).toHaveLength(
-    49,
+    121,
   );
   await expect(app.startStudySession(all)).rejects.toMatchObject({ code: 'free-tier-limit' });
   await expect(
@@ -665,5 +669,5 @@ test('bulk import preflight rejects an over-limit dataset without partial conten
   });
   expect((await transfer.export('csv')).length).toBeGreaterThan(0);
   await app.archiveDeck('legacy-excess');
-  expect((await app.startStudySession(all)).initialQueue).toHaveLength(49);
+  expect((await app.startStudySession(all)).initialQueue).toHaveLength(119);
 });

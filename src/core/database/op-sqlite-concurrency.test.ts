@@ -65,7 +65,7 @@ test('transaction handles cannot escape their callback and migration remains ide
   });
   await expect(escaped.execute('SELECT 1')).rejects.toThrow('transaction has ended');
   await runMigrations(database);
-  expect((await database.execute('PRAGMA user_version')).rows[0]?.user_version).toBe(9);
+  expect((await database.execute('PRAGMA user_version')).rows[0]?.user_version).toBe(11);
 });
 
 test('settings repository writes through the real wrapper and publishes only after commit', async () => {

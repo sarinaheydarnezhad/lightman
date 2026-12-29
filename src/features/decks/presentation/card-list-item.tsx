@@ -1,3 +1,4 @@
+import { splitArticle } from '@/features/study/domain/vocabulary';
 import { memo } from 'react';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
@@ -20,6 +21,7 @@ export const CardListItem = memo(function CardListItem({
   deck: Deck;
   onPress: (cardId: string) => void;
 }) {
+  const word = card.article ? card : splitArticle(card.frontText);
   const { t } = useLocalization();
   const colors = useThemeColors();
   const shadow = useSurfaceStyle();
@@ -46,7 +48,13 @@ export const CardListItem = memo(function CardListItem({
           style={deckContentStyle(card.frontText, deck.textAlignment)}
           numberOfLines={2}
         >
-          {card.frontText}
+          {word.article ? (
+            <Text tone="accent">
+              {word.article}
+              {/[\u2019']$/.test(word.article) ? '' : ' '}
+            </Text>
+          ) : null}
+          {word.frontText}
         </Text>
         {card.phonetic ? (
           <Text

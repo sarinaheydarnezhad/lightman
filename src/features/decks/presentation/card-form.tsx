@@ -33,6 +33,8 @@ export function CardForm({
   renderSaveAction?: (action: ReactNode) => ReactNode;
 }) {
   const { t, number, language } = useLocalization();
+  const [article, setArticle] = useState(existing?.article ?? '');
+  const [plural, setPlural] = useState(existing?.plural ?? '');
   const [frontText, setFrontText] = useState(existing?.frontText ?? '');
   const [phonetic, setPhonetic] = useState(existing?.phonetic ?? '');
   const [category, setCategory] = useState(existing?.category ?? '');
@@ -95,7 +97,15 @@ export function CardForm({
     }
     let content: ReturnType<typeof validateCardContent>;
     try {
-      content = validateCardContent({ frontText, phonetic, category, meaning, examples });
+      content = validateCardContent({
+        frontText,
+        article,
+        plural,
+        phonetic,
+        category,
+        meaning,
+        examples,
+      });
     } catch {
       setError(t('form.cardInvalid'));
       void haptics.actionRejected();
@@ -181,6 +191,12 @@ export function CardForm({
             {t('form.front')}
           </Text>
           <Input
+            label={t('form.article')}
+            value={article}
+            onChangeText={setArticle}
+            maxLength={32}
+          />
+          <Input
             ref={frontRef}
             label={t('form.frontText')}
             style={deckContentStyle(frontText || language, deck.textAlignment)}
@@ -195,6 +211,7 @@ export function CardForm({
             returnKeyType="next"
             onSubmitEditing={() => meaningRef.current?.focus()}
           />
+          <Input label={t('form.plural')} value={plural} onChangeText={setPlural} maxLength={500} />
         </View>
         <View className="gap-md">
           <Text variant="headingMedium" accessibilityRole="header">
@@ -303,6 +320,8 @@ export function CardForm({
             preview
             content={{
               frontText: frontText.trim(),
+              article,
+              plural,
               phonetic: phonetic.trim(),
               category: category.trim(),
               meaning: meaning.trim(),

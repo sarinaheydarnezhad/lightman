@@ -29,11 +29,7 @@ function wellFormedText(value: string): boolean {
 }
 
 function cardText(value: unknown, field: string, maximum: number, required: boolean): string {
-  if (
-    typeof value !== 'string' ||
-    value.length > maximum ||
-    !wellFormedText(value)
-  )
+  if (typeof value !== 'string' || value.length > maximum || !wellFormedText(value))
     throw new AppError(
       'validation',
       `${field} must be valid text of at most ${maximum} UTF-16 units.`,
@@ -53,6 +49,8 @@ export interface Card {
   readonly id: string;
   readonly deckId: string;
   readonly frontText: string;
+  readonly article?: string | null;
+  readonly plural?: string | null;
   readonly phonetic: string | null;
   readonly category: string | null;
   readonly meaning: string;
@@ -68,7 +66,10 @@ export function validateCardText(value: string, side: 'front' | 'back'): string 
 
 /** Shared field validation for the form and complete entity validation. */
 export function validateCardContent(
-  content: Pick<Card, 'frontText' | 'meaning' | 'phonetic' | 'category' | 'examples'>,
+  content: Pick<
+    Card,
+    'frontText' | 'meaning' | 'article' | 'plural' | 'phonetic' | 'category' | 'examples'
+  >,
 ) {
   if (!content || typeof content !== 'object' || Array.isArray(content))
     throw new AppError('validation', 'Invalid card content.');
@@ -110,6 +111,12 @@ export function validateCardContent(
   return {
     frontText,
     meaning,
+    ...(content.article != null
+      ? { article: cardText(content.article, 'Article', 32, false) || null }
+      : {}),
+    ...(content.plural != null
+      ? { plural: cardText(content.plural, 'Plural', 500, false) || null }
+      : {}),
     phonetic: normalizedPhonetic,
     category: normalizedCategory,
     examples,

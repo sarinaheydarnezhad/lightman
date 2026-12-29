@@ -214,10 +214,7 @@ export function SubscriptionScreen() {
             {t('account.freePlan')}
           </Text>
           <View className="gap-md">
-            <PlanFeature
-              icon={Layers}
-              label={t('paywall.freeDecks', { count: number(freeLearningLimits.decks) })}
-            />
+            <PlanFeature icon={Layers} label={t('paywall.freeDecks')} />
             <PlanFeature
               icon={RectangleHorizontal}
               label={t('paywall.freeCards', { count: number(freeLearningLimits.cards) })}

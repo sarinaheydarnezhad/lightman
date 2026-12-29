@@ -7,7 +7,7 @@ import { normalizeIdentity } from '../domain/transfer';
 import { recognizedHeader, tableToImport } from './tabular';
 import { openAnkiMetadataDatabase, sqliteEngine } from './sqlite-codec';
 
-const fieldNames = ['Front', 'Back', 'Phonetic', 'Category', 'Examples'];
+const fieldNames = ['Front', 'Back', 'Phonetic', 'Category', 'Examples', 'Article', 'Plural'];
 const maxCollectionSize = 100 * 1024 * 1024;
 
 export function htmlToText(value: string): string {
@@ -206,6 +206,8 @@ export const apkgAdapter: TransferAdapter = {
                 optional('phonetic'),
                 optional('category'),
                 examples,
+                optional('article'),
+                optional('plural'),
               ],
             ],
             fallbackDeck,
@@ -388,6 +390,8 @@ export const apkgAdapter: TransferAdapter = {
           card.phonetic ?? '',
           card.category ?? '',
           JSON.stringify(card.examples),
+          card.article ?? '',
+          card.plural ?? '',
         ];
         const checksum = parseInt(
           (await digestStringAsync(CryptoDigestAlgorithm.SHA1, card.frontText)).slice(0, 8),

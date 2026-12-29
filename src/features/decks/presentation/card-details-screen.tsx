@@ -1,3 +1,4 @@
+import { formattedFront } from '@/features/study/domain/vocabulary';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { View } from 'react-native';
@@ -98,6 +99,24 @@ export function CardDetailsScreen({ deckId, cardId }: { deckId: string; cardId: 
             title={data.card.frontText}
             description={t('details.fromDeck', { name: data.deck.name })}
           />
+          {!data.deck.collectionId && (
+            <View className="flex-row gap-sm">
+              <Button
+                label={t('details.editCard')}
+                onPress={() =>
+                  router.push({
+                    pathname: '/decks/[deckId]/cards/[cardId]/edit',
+                    params: { deckId, cardId },
+                  })
+                }
+              />
+              <Button
+                label={t('details.deleteCard')}
+                variant="destructive"
+                onPress={() => setConfirmDelete(true)}
+              />
+            </View>
+          )}
           <CardContent deck={data.deck} content={data.card} />
           <Card className="gap-sm">
             <Text variant="headingSmall" accessibilityRole="header">
@@ -108,22 +127,8 @@ export function CardDetailsScreen({ deckId, cardId }: { deckId: string; cardId: 
             <Text>{t('review.cardDidNotKnow', { count: number(studied - knew) })}</Text>
           </Card>
           <View className="items-start">
-            <PronunciationButton text={data.card.frontText} language={data.deck.language} />
+            <PronunciationButton text={formattedFront(data.card)} language={data.deck.language} />
           </View>
-          <Button
-            label={t('details.editCard')}
-            onPress={() =>
-              router.push({
-                pathname: '/decks/[deckId]/cards/[cardId]/edit',
-                params: { deckId, cardId },
-              })
-            }
-          />
-          <Button
-            label={t('details.deleteCard')}
-            variant="destructive"
-            onPress={() => setConfirmDelete(true)}
-          />
         </View>
         {confirmDelete ? (
           <ConfirmationPanel

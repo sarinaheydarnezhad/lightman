@@ -19,11 +19,11 @@ function free(): Entitlements {
     startsAtUtc: null,
     expiresAtUtc: null,
     features: { unlimitedDecks: false, unlimitedCards: false },
-    limits: { decks: 1, cards: 50 },
+    limits: { decks: null, cards: 120 },
     isPurchasable: false,
     purchaseSupported: false,
     withinFreeTierLimits: false,
-    usage: { decks: 2, cards: 51 },
+    usage: { decks: 2, cards: 121 },
     validatedAtUtc: new Date().toISOString(),
   };
 }
@@ -85,9 +85,8 @@ test('polling pauses offline and in the background, resumes with jitter, and cle
 });
 
 test.each([
-  ['deck', 1, 50],
-  ['card', 1, 50],
-  ['study', 2, 51],
+  ['card', 1, 120],
+  ['study', 2, 121],
 ] as const)(
   '%s restrictions never render a global error banner',
   async (operation, decks, cards) => {
@@ -110,7 +109,7 @@ test('account access still refreshes without displaying a top-of-screen notice',
   const fetch = jest.fn(async () => free());
   mockAccess = new LearningAccessController({
     userId: 'owner',
-    usage: async () => ({ decks: 2, cards: 51 }),
+    usage: async () => ({ decks: 2, cards: 121 }),
     online: async () => true,
     fetch,
   });

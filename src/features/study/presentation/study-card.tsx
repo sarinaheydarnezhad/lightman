@@ -1,3 +1,4 @@
+import { formattedFront, splitArticle } from '@/features/study/domain/vocabulary';
 import { memo, useEffect, useRef } from 'react';
 import { AccessibilityInfo, findNodeHandle, Platform, ScrollView, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -99,11 +100,12 @@ function FrontContent({
   size: TypographyVariant;
   onFlip?: () => void;
 }) {
+  const word = card.article ? card : splitArticle(card.frontText);
   const { t } = useLocalization();
   return (
     <View className="min-h-0 flex-1 gap-lg">
       <View className="flex-row items-center justify-end gap-sm">
-        <PronunciationButton text={card.frontText} language={deck.language} />
+        <PronunciationButton text={formattedFront(card)} language={deck.language} />
       </View>
       <ScrollView
         nestedScrollEnabled
@@ -121,7 +123,13 @@ function FrontContent({
               if (event.nativeEvent.actionName === 'activate') onFlip?.();
             }}
           >
-            {card.frontText}
+            {word.article ? (
+              <Text tone="accent">
+                {word.article}
+                {/[\u2019']$/.test(word.article) ? '' : ' '}
+              </Text>
+            ) : null}
+            {word.frontText}
           </Text>
           {card.phonetic ? (
             <Text

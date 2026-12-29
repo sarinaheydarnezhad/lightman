@@ -56,7 +56,7 @@ test.each([false, true])(
   },
 );
 
-test('process interruption before migration COMMIT recovers schema 8 and allows a clean schema-9 retry', async () => {
+test('process interruption before migration COMMIT recovers schema 8 and allows a clean schema-10 retry', async () => {
   const database = await RealSqliteDatabase.open();
   const directory = mkdtempSync(path.join(tmpdir(), 'lerona-phase03-sqlite-'));
   let reopened: RealSqliteDatabase | undefined;
@@ -90,7 +90,7 @@ test('process interruption before migration COMMIT recovers schema 8 and allows 
     );
     expect(result).toEqual({ version: 8, triggers: [] });
     reopened = await RealSqliteDatabase.open(readFileSync(file));
-    expect(await runMigrations(reopened)).toBe(9);
+    expect(await runMigrations(reopened)).toBe(11);
   } finally {
     database.handle.close();
     reopened?.handle.close();

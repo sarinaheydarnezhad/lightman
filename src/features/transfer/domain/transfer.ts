@@ -1,3 +1,4 @@
+import { normalizeWord, splitArticle } from '@/features/study/domain/vocabulary';
 import type { Card, CardExample } from '@/features/study/domain/card';
 
 export type TransferFormat = 'csv' | 'tsv' | 'xlsx' | 'apkg';
@@ -15,6 +16,8 @@ export interface TransferCard {
   readonly deckName: string;
   readonly frontText: string;
   readonly meaning: string;
+  readonly article?: string | null;
+  readonly plural?: string | null;
   readonly phonetic: string | null;
   readonly category: string | null;
   readonly examples: readonly CardExample[];
@@ -46,14 +49,16 @@ export function duplicateKey(
 ): string {
   return JSON.stringify([
     normalizeIdentity(card.deckName),
-    normalizeIdentity(card.frontText),
-    normalizeIdentity(card.meaning),
+    normalizeWord(splitArticle(card.frontText).frontText),
+    normalizeWord(card.meaning),
   ]);
 }
 export function cardToTransfer(card: Card, deckName: string): TransferCard {
   return {
     deckName,
     frontText: card.frontText,
+    ...(card.article ? { article: card.article } : {}),
+    ...(card.plural ? { plural: card.plural } : {}),
     meaning: card.meaning,
     phonetic: card.phonetic,
     category: card.category,

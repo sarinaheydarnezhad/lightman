@@ -75,6 +75,52 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test('a fresh device restores library history and only queues the new local review', async () => {
+  const db = await RealSqliteDatabase.open();
+  try {
+    await runMigrations(db);
+    const changes = reviewChanges(1);
+    await new SyncStore(db).applyPage({
+      ...reviewPages(changes)[0]!,
+      reviewCheckpoints: [checkpointFor(changes, 'card-0', 'leitner', 1)],
+      librarySources: [
+        {
+          cardId: 'card-0',
+          deckId: 'deck',
+          collectionId: 'book',
+          deckName: 'Lesson',
+          language: 'it',
+          reviewSystem: 'leitner',
+          frontText: 'ciao',
+          meaning: 'hello',
+          article: null,
+          plural: null,
+          phonetic: null,
+          category: null,
+          examplesJson: '[]',
+        },
+      ],
+    });
+    expect(
+      (await db.execute('SELECT total_reviews FROM card_review_state')).rows[0]?.total_reviews,
+    ).toBe(1);
+    expect((await db.execute('SELECT archived_at FROM decks')).rows[0]?.archived_at).toBeTruthy();
+    expect((await db.execute('SELECT * FROM sync_operations')).rows).toHaveLength(0);
+    await db.execute("UPDATE decks SET archived_at = NULL WHERE id = 'deck'");
+    await db.execute("UPDATE cards SET archived_at = NULL WHERE id = 'card-0'");
+    await db.execute(
+      `INSERT INTO review_events (id,card_id,deck_id,previous_box,new_box,result,reviewed_at)
+      VALUES ('new','card-0','deck',2,3,'success',?)`,
+      [replayTime],
+    );
+    expect((await db.execute('SELECT entity_type FROM sync_operations')).rows).toEqual([
+      { entity_type: 'reviewEvent' },
+    ]);
+  } finally {
+    db.handle.close();
+  }
+});
+
 describe.each(['leitner', 'sm2'])('%s deterministic reference equivalence', (scheduler) => {
   test('checkpoint watermark excludes covered events, then replays a late suffix and pending local event exactly once', async () => {
     const dbs = [await RealSqliteDatabase.open(), await RealSqliteDatabase.open()];

@@ -1,9 +1,9 @@
+import { learningSections } from '@/features/study/domain/learning-status';
 import { calendarDateAtInstant, now, requiredId } from '@/core/domain/values';
 import { AppError } from '@/core/errors/app-error';
 import type { AppClock } from '@/core/ports/platform';
 import type { Repositories } from '@/core/ports/repositories';
 import { validateStudyScope } from '@/features/study/domain/study-session';
-import { createReviewEngine } from '@/features/study/domain/review-engine-impl';
 import type { ReviewEngine } from '@/features/study/domain/review-engine';
 import {
   analyticsWindow,
@@ -18,7 +18,7 @@ export function createAnalyticsUseCases(
   repositories: Repositories,
   clock: AppClock,
   persistence: <T>(operation: () => Promise<T>) => Promise<T>,
-  reviewEngine: ReviewEngine = createReviewEngine(),
+  _reviewEngine?: ReviewEngine,
 ) {
   const { decks, cards, reviews } = repositories;
 
@@ -53,15 +53,9 @@ export function createAnalyticsUseCases(
       states.some((state) => !ids.has(state.cardId))
     )
       throw new AppError('not-found', 'Review state not found for an active card.');
-    const deckByCardId = new Map(activeCards.map((card) => [card.id, card.deckId]));
-    const distribution = reviewEngine.getDistribution(
-      activeDecks
-        .filter((deck) => !deck.archivedAt)
-        .map((deck) => ({
-          schedulerId: deck.reviewSystem,
-          states: states.filter((state) => deckByCardId.get(state.cardId) === deck.id),
-        })),
-    );
+    const distribution = [
+      { schedulerId: 'learning', label: '', sections: learningSections(states) },
+    ];
     return calculateSummary(events, states, range, today, currentInstant, timeZone, distribution);
   }
 

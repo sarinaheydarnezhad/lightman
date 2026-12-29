@@ -686,8 +686,8 @@ test('logout into an empty guest scope never copies account data and retains gue
   await fixture.scopes.current().value.decks.create(makeDeck());
   await expect(
     fixture.scopes.current().value.decks.create(makeDeck({ id: 'second' })),
-  ).rejects.toMatchObject({ code: 'free-tier-limit' });
-  expect(await fixture.scopes.current().value.decks.list()).toHaveLength(1);
+  ).resolves.toBeDefined();
+  expect(await fixture.scopes.current().value.decks.list()).toHaveLength(2);
 });
 
 test('an account without authoritative sync versions cannot claim a backup', async () => {

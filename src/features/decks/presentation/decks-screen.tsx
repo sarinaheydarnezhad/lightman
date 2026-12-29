@@ -3,6 +3,9 @@ import { router } from 'expo-router';
 import { FlatList, View } from 'react-native';
 import { Layers3, Search } from 'lucide-react-native';
 
+import { application } from '@/core/composition/application';
+import { AppError } from '@/core/errors/app-error';
+import { FeedbackNotice } from '@/shared/ui/feedback-notice';
 import type { Deck } from '@/features/decks/domain/deck';
 import { tabScreenEdges } from '@/shared/navigation/safe-area';
 import { useLocalization } from '@/shared/localization/localization-provider';
@@ -22,7 +25,20 @@ type ListedDeck = Deck & { cardCount: number };
 export function DecksScreen() {
   const { t, number } = useLocalization();
   const [search, setSearch] = useState('');
-  const { decks, totalCount, error, loading, refresh } = useDecksViewModel(search);
+  const [restoreError, setRestoreError] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
+  const { decks, deleted, totalCount, error, loading, refresh } = useDecksViewModel(search);
+  async function restore(id: string) {
+    setRestoreError(false);
+    try {
+      await application.restoreDeck(id);
+      refresh();
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'free-tier-limit')
+        router.push('/settings/subscription');
+      else setRestoreError(true);
+    }
+  }
   const openDeck = useCallback(
     (deckId: string) => router.push({ pathname: '/decks/[deckId]', params: { deckId } }),
     [],
@@ -66,6 +82,29 @@ export function DecksScreen() {
               </Text>
             ) : null}
           </View>
+        }
+        ListFooterComponent={
+          deleted?.length ? (
+            <View className="gap-md pt-lg">
+              <Button
+                label={t('decks.deleted')}
+                variant="tertiary"
+                onPress={() => setShowDeleted(!showDeleted)}
+              />
+              {restoreError && <FeedbackNotice message={t('common.loadErrorHint')} />}
+              {showDeleted &&
+                deleted.map((deck) => (
+                  <View key={deck.id} className="gap-sm">
+                    <Text>{deck.name}</Text>
+                    <Button
+                      label={t('decks.restore')}
+                      variant="secondary"
+                      onPress={() => void restore(deck.id)}
+                    />
+                  </View>
+                ))}
+            </View>
+          ) : null
         }
         ListEmptyComponent={
           loading ? (

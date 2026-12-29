@@ -87,16 +87,13 @@ export function StudyEmblem({ progress }: { progress: number }) {
         strokeDasharray={`${circumference * normalizedProgress} ${circumference}`}
         transform="rotate(-90 56 56)"
       />
-      <G opacity={normalizedProgress > 0 ? 1 : 0.4}>
-  <Path
-    d="M55 30 C76 42 60 48 72 51 C88 77 67 88 53 85 C28 81 34 61 43 51 C46 59 55 45 55 30Z"
-    fill={`url(#${gradient})`}
-  />
-  <Path
-    d="M56 53 C68 66 72 79 57 84 C44 84 43 73 50 65 C49 73 58 67 56 53Z"
-    fill="#FFE798"
-  />
-</G>
-  </Svg>
+      <G opacity={0.25 + 0.75 * normalizedProgress}>
+        <Path
+          d="M55 30 C76 42 60 48 72 51 C88 77 67 88 53 85 C28 81 34 61 43 51 C46 59 55 45 55 30Z"
+          fill={`url(#${gradient})`}
+        />
+        <Path d="M56 53 C68 66 72 79 57 84 C44 84 43 73 50 65 C49 73 58 67 56 53Z" fill="#FFE798" />
+      </G>
+    </Svg>
   );
 }

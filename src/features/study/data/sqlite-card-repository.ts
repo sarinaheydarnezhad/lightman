@@ -22,6 +22,8 @@ function readCard(source: ReturnType<typeof row>): Card | null {
     id: text(source, 'id'),
     deckId: text(source, 'deck_id'),
     frontText: text(source, 'front_text'),
+    ...(source.article ? { article: nullableText(source, 'article') } : {}),
+    ...(source.plural ? { plural: nullableText(source, 'plural') } : {}),
     phonetic: nullableText(source, 'phonetic'),
     category: nullableText(source, 'category'),
     meaning: text(source, 'meaning'),
@@ -98,7 +100,7 @@ export class SQLiteCardRepository implements CardRepository, AtomicCardCreationR
       }
       if (options.search?.trim()) {
         conditions.push(
-          `LOWER(front_text || ' ' || COALESCE(phonetic, '') || ' ' || COALESCE(category, '') || ' ' || meaning) LIKE ?`,
+          `LOWER(COALESCE(article, '') || ' ' || front_text || ' ' || COALESCE(plural, '') || ' ' || COALESCE(phonetic, '') || ' ' || COALESCE(category, '') || ' ' || meaning) LIKE ?`,
         );
         params.push(`%${normalizeSearch(options.search)}%`);
       }
@@ -166,10 +168,12 @@ export class SQLiteCardRepository implements CardRepository, AtomicCardCreationR
       )
         throw new AppError('conflict', 'Card history cannot be changed.');
       const result = await this.database.execute(
-        `UPDATE cards SET front_text = ?, phonetic = ?, category = ?, meaning = ?, examples_json = ?, updated_at = ?
+        `UPDATE cards SET front_text = ?, article = ?, plural = ?, phonetic = ?, category = ?, meaning = ?, examples_json = ?, updated_at = ?
            WHERE id = ? AND archived_at IS NULL`,
         [
           valid.frontText,
+          valid.article ?? null,
+          valid.plural ?? null,
           valid.phonetic,
           valid.category,
           valid.meaning,
@@ -239,12 +243,14 @@ export class SQLiteCardRepository implements CardRepository, AtomicCardCreationR
 
   private insert(database: Database | DatabaseTransaction, card: Card): Promise<unknown> {
     return database.execute(
-      `INSERT INTO cards (id, deck_id, front_text, phonetic, category, meaning, examples_json, created_at, updated_at, archived_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cards (id, deck_id, front_text, article, plural, phonetic, category, meaning, examples_json, created_at, updated_at, archived_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         card.id,
         card.deckId,
         card.frontText,
+        card.article ?? null,
+        card.plural ?? null,
         card.phonetic,
         card.category,
         card.meaning,

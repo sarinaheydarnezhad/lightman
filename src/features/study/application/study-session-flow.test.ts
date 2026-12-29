@@ -19,7 +19,7 @@ async function setup(ids: readonly string[], decks: readonly string[] = ['deck-1
   for (const id of decks) await repos.decks.create(makeDeck({ id }));
   for (const id of ids) {
     const deckId = decks[0]!;
-    await repos.cards.create(makeCard({ id, deckId }));
+    await repos.cards.create(makeCard({ id, frontText: id, deckId }));
     await repos.reviews.saveState(makeState({ cardId: id }));
   }
   const app = createApplication(repos, fixedClock, sequenceIds(), undefined, undefined, {
@@ -35,6 +35,20 @@ async function setup(ids: readonly string[], decks: readonly string[] = ['deck-1
     },
   };
 }
+
+test('matching vocabulary is queued once across decks while retaining separate card records', async () => {
+  const { repos, app } = await setup([], ['deck-1', 'deck-2']);
+  for (const [id, deckId, frontText, meaning] of [
+    ['A', 'deck-1', 'IL   Libro', '\u0643\u062a\u0627\u0628'],
+    ['B', 'deck-2', 'libro', '\u06a9\u062a\u0627\u0628'],
+    ['C', 'deck-2', 'li bro', '\u06a9\u062a\u0627\u0628'],
+  ] as const) {
+    await repos.cards.create(makeCard({ id, deckId, frontText, meaning }));
+    await repos.reviews.saveState(makeState({ cardId: id }));
+  }
+  expect((await app.startStudySession(all)).initialQueue.map((item) => item.cardId)).toEqual(['A', 'C']);
+  expect(await repos.cards.getById('B')).toMatchObject({ frontText: 'libro' });
+});
 
 async function answer(
   app: ReturnType<typeof createApplication>,

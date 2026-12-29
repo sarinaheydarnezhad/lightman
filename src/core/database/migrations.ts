@@ -369,6 +369,72 @@ export const migrations: readonly Migration[] = [
         BEGIN SELECT RAISE(ABORT, 'study_active_session_conflict'); END`,
     ],
   },
+  {
+    version: 10,
+    statements: [
+      `CREATE TABLE IF NOT EXISTS local_entitlements (
+        user_id TEXT PRIMARY KEY NOT NULL, response_json TEXT NOT NULL,
+        fetched_at_ms INTEGER NOT NULL, valid_until_ms INTEGER NOT NULL
+      )`,
+      'ALTER TABLE decks ADD COLUMN collection_id TEXT',
+      'ALTER TABLE decks ADD COLUMN plus_until INTEGER',
+      'ALTER TABLE cards ADD COLUMN article TEXT',
+      'ALTER TABLE cards ADD COLUMN plural TEXT',
+      "ALTER TABLE user_settings ADD COLUMN learning_algorithm TEXT NOT NULL DEFAULT 'leitner' CHECK(learning_algorithm IN ('leitner','sm2'))",
+      `CREATE TRIGGER user_algorithm_immutable BEFORE UPDATE OF learning_algorithm ON user_settings
+        WHEN NEW.learning_algorithm <> OLD.learning_algorithm BEGIN SELECT RAISE(ABORT, 'algorithm_immutable'); END`,
+      'DROP TRIGGER sync_deck_insert',
+      'DROP TRIGGER sync_deck_update',
+      ...schedulerSyncStatements
+        .filter((sql) => sql.startsWith('CREATE TRIGGER'))
+        .map((sql) => sql.replace(' WHEN ', ' WHEN NEW.collection_id IS NULL AND ')),
+      'DROP TRIGGER sync_state_insert',
+      'DROP TRIGGER sync_review_insert',
+      sm2SyncStatements
+        .find((sql) => sql.startsWith('CREATE TRIGGER sync_state_insert'))!
+        .replace(
+          ' WHEN ',
+          ' WHEN (SELECT d.collection_id FROM decks d JOIN cards c ON c.deck_id = d.id WHERE c.id = NEW.card_id) IS NULL AND ',
+        ),
+      sm2SyncStatements
+        .find((sql) => sql.startsWith('CREATE TRIGGER sync_review_insert'))!
+        .replace(
+          "'scheduler', json(NEW.scheduler_json))",
+          "'scheduler', json(NEW.scheduler_json), 'reviewCalendar', json(NEW.review_calendar_json))",
+        )
+        .replace(
+          ' WHEN ',
+          ' WHEN (SELECT collection_id FROM decks WHERE id = NEW.deck_id) IS NULL AND ',
+        ),
+      'DROP TRIGGER sync_card_insert',
+      'DROP TRIGGER sync_card_update',
+      ...syncSchemaStatements
+        .filter((sql) => sql.startsWith('CREATE TRIGGER sync_card_'))
+        .map((sql) =>
+          sql
+            .replace(
+              ' WHEN ',
+              ' WHEN (SELECT collection_id FROM decks WHERE id = NEW.deck_id) IS NULL AND ',
+            )
+            .replace(
+              "'frontText', NEW.front_text",
+              "'frontText', NEW.front_text, 'article', NEW.article, 'plural', NEW.plural",
+            ),
+        ),
+    ],
+  },
+  {
+    version: 11,
+    statements: [
+      'DROP TRIGGER sync_review_insert',
+      sm2SyncStatements
+        .find((sql) => sql.startsWith('CREATE TRIGGER sync_review_insert'))!
+        .replace(
+          "'scheduler', json(NEW.scheduler_json))",
+          "'scheduler', json(NEW.scheduler_json), 'reviewCalendar', json(NEW.review_calendar_json))",
+        ),
+    ],
+  },
 ];
 export async function runMigrations(database: Database): Promise<number> {
   const result = await database.execute('PRAGMA user_version');

@@ -31,7 +31,7 @@ const feedbackKeys: Record<string, MessageKey> = {
     'migration.reason.accountProgress',
   'Account permissions expired while preparing the preview. Reconnect and refresh before transferring.':
     'migration.reason.permission',
-  'Adding these decks would exceed the current free limits: 1 active deck and 50 active cards. Keep the datasets separate.':
+  'Adding these decks would exceed the current free limits: 120 active cards. Keep the datasets separate.':
     'migration.reason.limits',
   'The data changed since the preview. Refresh and confirm the new preview.':
     'migration.reason.changed',

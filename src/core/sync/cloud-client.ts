@@ -42,6 +42,7 @@ const tokenKey = 'lerona.cloud.credentials.v1';
 type StoredTokens = Tokens & { readonly userId?: string };
 
 export interface AccountProfile {
+  readonly learningAlgorithm?: 'leitner' | 'sm2';
   readonly id: string;
   readonly displayName: string;
   readonly phoneNumber: string | null;
@@ -53,6 +54,7 @@ function normalizeAccountProfile(account: AccountProfile): AccountProfile {
     throw new Error('Invalid account response.');
   return {
     id: account.id,
+    ...(account.learningAlgorithm === 'sm2' || account.learningAlgorithm === 'leitner' ? { learningAlgorithm: account.learningAlgorithm } : {}),
     displayName: typeof account.displayName === 'string' ? account.displayName : '',
     phoneNumber: typeof account.phoneNumber === 'string' ? account.phoneNumber : null,
     email: typeof account.email === 'string' ? account.email : null,
@@ -886,6 +888,16 @@ export class CloudClient {
     const result = response.status === 204 ? (undefined as T) : ((await response.json()) as T);
     if (epoch !== this.sessionEpoch) throw new CloudError(401);
     return result;
+  }
+
+  async publicLibrary<T>(path = ''): Promise<T> {
+    const response = await this.fetchWithTimeout('/library' + path, { method: 'GET' });
+    if (!response.ok) throw new CloudError(response.status);
+    return (await response.json()) as T;
+  }
+
+  async library<T>(path = '/', method = 'GET'): Promise<T> {
+    return this.request('/me/library' + path, { method });
   }
 
   async push(

@@ -23,9 +23,11 @@ export function ReviewDistribution({
       </Text>
       {distributions.map((distribution) => (
         <View key={distribution.schedulerId} className="gap-sm">
-          <Text variant="labelLarge">
-            {distribution.localizedLabels?.[language] ?? distribution.label}
-          </Text>
+          {distribution.label ? (
+            <Text variant="labelLarge">
+              {distribution.localizedLabels?.[language] ?? distribution.label}
+            </Text>
+          ) : null}
           {distribution.sections.map((section) => (
             <SectionRow
               key={section.key}

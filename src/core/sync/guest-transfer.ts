@@ -97,7 +97,9 @@ export class GuestTransfer {
           ? (JSON.parse(text(journal, 'snapshot_json')) as TransferPlan).source
           : source;
       const preview = await this.describe(context.account, frozen, cloud, store, journal);
-      const content = await context.guest.execute('SELECT id FROM decks LIMIT 1');
+      const content = await context.guest.execute(
+        'SELECT id FROM decks WHERE collection_id IS NULL LIMIT 1',
+      );
       context.assertCurrent();
       return { ...preview, hasGuestData: content.rows.length > 0 };
     });
@@ -112,7 +114,7 @@ export class GuestTransfer {
   ): Promise<TransferPreview> {
     const rows = (
       await database.execute(
-        'SELECT d.id, d.name, (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id AND c.archived_at IS NULL) AS cards FROM decks d WHERE d.archived_at IS NULL ORDER BY d.id',
+        'SELECT d.id, d.name, (SELECT COUNT(*) FROM cards c WHERE c.deck_id = d.id AND c.archived_at IS NULL) AS cards FROM decks d WHERE d.collection_id IS NULL AND d.archived_at IS NULL ORDER BY d.id',
       )
     ).rows;
     let account = rows.map((row) => ({
@@ -190,7 +192,7 @@ export class GuestTransfer {
       }
       account = serverPreview.sort((first, second) => first.id.localeCompare(second.id));
       const cards = Number(
-        (await database.execute('SELECT COUNT(*) AS count FROM cards WHERE archived_at IS NULL'))
+        (await database.execute("SELECT COUNT(*) AS count FROM cards c JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.archived_at IS NULL AND (d.plus_until IS NULL OR d.plus_until > CAST(strftime('%s','now') AS INTEGER) * 1000)"))
           .rows[0]?.count,
       );
       const entitlementRequestedAt = Date.now();
@@ -217,7 +219,7 @@ export class GuestTransfer {
             Math.max(cards, entitlements.usage.cards) + source.cards.length > limits.cards))
       )
         blockers.push(
-          'Adding these decks would exceed the current free limits: 1 active deck and 50 active cards. Keep the datasets separate.',
+          'Adding these decks would exceed the current free limits: 120 active cards. Keep the datasets separate.',
         );
     }
     if (journal?.user_id !== undefined && journal.user_id !== (await store.account()).userId)
@@ -401,11 +403,13 @@ export class GuestTransfer {
         );
       for (const card of source.cards)
         await transaction.execute(
-          'INSERT INTO cards (id, deck_id, front_text, meaning, phonetic, category, examples_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT INTO cards (id, deck_id, front_text, article, plural, meaning, phonetic, category, examples_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [
             plan.cards[text(card, 'id')]!,
             plan.decks[text(card, 'deck_id')]!,
             card.front_text!,
+            card.article ?? null,
+            card.plural ?? null,
             card.meaning!,
             card.phonetic!,
             card.category!,
@@ -478,6 +482,8 @@ export class GuestTransfer {
           {
             deckId: plan.decks[text(card, 'deck_id')],
             frontText: card.front_text,
+            article: card.article,
+            plural: card.plural,
             meaning: card.meaning,
             phonetic: card.phonetic,
             category: card.category,
@@ -582,6 +588,8 @@ export class GuestTransfer {
         local.archived_at ||
         local.deck_id !== plan.decks[text(card, 'deck_id')] ||
         local.front_text !== text(card, 'front_text').trim() ||
+        local.article !== card.article ||
+        local.plural !== card.plural ||
         local.meaning !== text(card, 'meaning').trim() ||
         local.phonetic !== card.phonetic ||
         local.category !== card.category ||

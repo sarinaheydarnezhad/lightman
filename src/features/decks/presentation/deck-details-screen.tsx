@@ -95,6 +95,22 @@ export function DeckDetailsScreen({ deckId }: { deckId: string }) {
           importantForAccessibility={confirmDelete ? 'no-hide-descendants' : 'auto'}
         >
           <ScreenHeader title={deck.name} description={deck.description} />
+          <View className="flex-row gap-sm">
+            {!deck.collectionId && (
+              <Button
+                label={t('details.editDeck')}
+                variant="secondary"
+                onPress={() =>
+                  router.push({ pathname: '/decks/[deckId]/edit', params: { deckId } })
+                }
+              />
+            )}
+            <Button
+              label={t('details.deleteDeck')}
+              variant="destructive"
+              onPress={() => setConfirmDelete(true)}
+            />
+          </View>
           {!!data.integrityIssues?.length && (
             <Text accessibilityRole="alert">
               {t('cards.integrityWarning')}{' '}
@@ -106,13 +122,15 @@ export function DeckDetailsScreen({ deckId }: { deckId: string }) {
             loading={study.starting}
             onStart={(order) => void study.start({ kind: 'specific-deck', deckId }, false, order)}
           />
-          <Button
-            label={t('transfer.export')}
-            variant="secondary"
-            onPress={() =>
-              router.push(`/settings/transfer?deckId=${encodeURIComponent(deckId)}` as Href)
-            }
-          />
+          {!deck.collectionId && (
+            <Button
+              label={t('transfer.export')}
+              variant="secondary"
+              onPress={() =>
+                router.push(`/settings/transfer?deckId=${encodeURIComponent(deckId)}` as Href)
+              }
+            />
+          )}
           <View className="gap-sm">
             <Badge
               label={t(data.cardCount === 1 ? 'common.singleCard' : 'common.cardCount', {
@@ -172,24 +190,16 @@ export function DeckDetailsScreen({ deckId }: { deckId: string }) {
                 ) : null}
               </FeedbackNotice>
             ) : null}
-            <Button
-              label={t('cards.add')}
-              variant="secondary"
-              onPress={() =>
-                router.push({ pathname: '/decks/[deckId]/cards/create', params: { deckId } })
-              }
-            />
-            <Button
-              label={t('details.editDeck')}
-              variant="secondary"
-              onPress={() => router.push({ pathname: '/decks/[deckId]/edit', params: { deckId } })}
-            />
+            {!deck.collectionId && (
+              <Button
+                label={t('cards.add')}
+                variant="secondary"
+                onPress={() =>
+                  router.push({ pathname: '/decks/[deckId]/cards/create', params: { deckId } })
+                }
+              />
+            )}
           </View>
-          <Button
-            label={t('details.deleteDeck')}
-            variant="destructive"
-            onPress={() => setConfirmDelete(true)}
-          />
         </View>
         {confirmDelete ? (
           <ConfirmationPanel

@@ -9,7 +9,13 @@ export function useDeckActions() {
     get: application.getDeck,
     create: application.createDeck,
     update: application.updateDeck,
-    remove: application.archiveDeck,
+    remove: async (id: string) => {
+      if ((await application.getDeck(id)).collectionId) {
+        const { removeLibraryDeck } = await import('@/core/composition/library');
+        await removeLibraryDeck(id);
+      }
+      return application.archiveDeck(id);
+    },
   };
 }
 
@@ -20,6 +26,12 @@ export function useDecksViewModel(search = '', sort: DeckSort = 'recently-update
       const decks = await application.listDecks({ search: normalizedSearch || undefined });
       const totalCount = normalizedSearch ? (await application.listDecks()).length : decks.length;
       return {
+        deleted: (
+          await application.listDecks({
+            includeArchived: true,
+            search: normalizedSearch || undefined,
+          })
+        ).filter((deck) => deck.archivedAt && !deck.collectionId),
         decks: sortDecks(
           await Promise.all(
             decks.map(async (deck) => ({
@@ -36,6 +48,7 @@ export function useDecksViewModel(search = '', sort: DeckSort = 'recently-update
   return {
     ...resource,
     decks: resource.data?.decks ?? [],
+    deleted: resource.data?.deleted ?? [],
     totalCount: resource.data?.totalCount ?? 0,
   };
 }

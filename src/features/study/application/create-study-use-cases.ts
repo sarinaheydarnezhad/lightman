@@ -13,6 +13,7 @@ import type { Repositories } from '@/core/ports/repositories';
 import type { Deck } from '@/features/decks/domain/deck';
 import type { ReviewEngine } from '../domain/review-engine';
 import { reviewResult, type ReviewResult } from '../domain/review';
+import { vocabularyKey } from '../domain/vocabulary';
 import { orderStudyQueue, type StudyOrder } from '../domain/study-order';
 import {
   validateStudyScope,
@@ -86,11 +87,13 @@ export function createStudyUseCases({
       orderedDecks.map((deck) => persistence(() => cards.listByDeck(deck.id))),
     );
     const deckIdByCardId = new Map<string, string>();
+    const vocabulary = new Map<string, string>();
     for (let i = 0; i < orderedDecks.length; i++) {
       const deck = orderedDecks[i]!;
       for (const card of [...cardLists[i]!].sort((a, b) => compareIds(a.id, b.id))) {
         if (!card.archivedAt && card.deckId === deck.id && !deckIdByCardId.has(card.id))
           deckIdByCardId.set(card.id, deck.id);
+        vocabulary.set(card.id, vocabularyKey(card, deck.language));
       }
     }
     const reviewStates = await persistence(() => reviews.listStates([...deckIdByCardId.keys()]));
@@ -113,6 +116,7 @@ export function createStudyUseCases({
         state,
         deckById.get(deckIdByCardId.get(state.cardId)!)!.reviewSystem,
       );
+    const seen = new Set<string>();
     return dueStates
       .sort(
         (first, second) =>
@@ -120,6 +124,12 @@ export function createStudyUseCases({
           priority(first) - priority(second) ||
           compareIds(first.cardId, second.cardId),
       )
+      .filter((state) => {
+        const key = vocabulary.get(state.cardId)!;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
       .map((state) => ({
         cardId: state.cardId,
         deckId: deckIdByCardId.get(state.cardId)!,

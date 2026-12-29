@@ -17,7 +17,7 @@ export function mapDatabaseError(
   if (text.includes('free_tier_dataset_limit'))
     return new AppError(
       'free-tier-limit',
-      'Study and creation require Plus when data exceeds 1 active deck or 50 active cards. Existing data is preserved; viewing, editing and export remain available.',
+      'Study and creation require Plus when data exceeds 120 active cards. Existing data is preserved; viewing, editing and export remain available.',
       error,
     );
   if (text.includes('free_tier_deck_limit'))
@@ -29,7 +29,7 @@ export function mapDatabaseError(
   if (text.includes('free_tier_card_limit'))
     return new AppError(
       'free-tier-limit',
-      'The free plan allows 50 active cards in total. Existing data is preserved.',
+      'The free plan allows 120 active cards in total. Existing data is preserved.',
       error,
     );
   if (text.includes('unique constraint') || text.includes('already exists')) {

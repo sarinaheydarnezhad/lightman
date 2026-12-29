@@ -28,27 +28,30 @@ export async function snapshot(transaction: DatabaseTransaction): Promise<GuestS
   return {
     deviceId: text(account, 'device_id'),
     decks: [
-      ...(await transaction.execute('SELECT * FROM decks WHERE archived_at IS NULL ORDER BY id'))
-        .rows,
+      ...(
+        await transaction.execute(
+          'SELECT * FROM decks WHERE collection_id IS NULL AND archived_at IS NULL ORDER BY id',
+        )
+      ).rows,
     ],
     cards: [
       ...(
         await transaction.execute(
-          'SELECT c.* FROM cards c JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.archived_at IS NULL ORDER BY c.id',
+          'SELECT c.* FROM cards c JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.collection_id IS NULL AND d.archived_at IS NULL ORDER BY c.id',
         )
       ).rows,
     ],
     states: [
       ...(
         await transaction.execute(
-          'SELECT s.* FROM card_review_state s JOIN cards c ON c.id = s.card_id JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.archived_at IS NULL ORDER BY s.card_id',
+          'SELECT s.* FROM card_review_state s JOIN cards c ON c.id = s.card_id JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.collection_id IS NULL AND d.archived_at IS NULL ORDER BY s.card_id',
         )
       ).rows,
     ],
     events: [
       ...(
         await transaction.execute(
-          'SELECT e.* FROM review_events e JOIN cards c ON c.id = e.card_id JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.archived_at IS NULL ORDER BY e.rowid',
+          'SELECT e.* FROM review_events e JOIN cards c ON c.id = e.card_id JOIN decks d ON d.id = c.deck_id WHERE c.archived_at IS NULL AND d.collection_id IS NULL AND d.archived_at IS NULL ORDER BY e.rowid',
         )
       ).rows,
     ],
@@ -100,6 +103,8 @@ export function unsupportedReasons(source: GuestSnapshot): string[] {
     try {
       validateCardContent({
         frontText: card.front_text,
+        article: card.article,
+        plural: card.plural,
         meaning: card.meaning,
         phonetic: card.phonetic,
         category: card.category,

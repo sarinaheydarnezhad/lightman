@@ -17,6 +17,7 @@ function mapDeck(source: ReturnType<typeof row>): Deck | null {
     {
       id: text(source, 'id'),
       name: text(source, 'name'),
+      ...(source.collection_id ? { collectionId: nullableText(source, 'collection_id') } : {}),
       description: text(source, 'description'),
       language: text(source, 'language') as Deck['language'],
       textAlignment: text(source, 'text_alignment') as Deck['textAlignment'],
@@ -38,15 +39,20 @@ export class SQLiteDeckRepository implements DeckRepository {
   getById(id: string): Promise<Deck | null> {
     return databaseOperation(async () => {
       requiredId(id, 'Deck ID');
-      const result = await this.database.execute('SELECT * FROM decks WHERE id = ?', [id]);
+      const result = await this.database.execute(
+        'SELECT * FROM decks WHERE id = ? AND (plus_until IS NULL OR (plus_until > ? AND EXISTS (SELECT 1 FROM local_entitlements WHERE user_id = (SELECT user_id FROM sync_account WHERE id = 1) AND valid_until_ms = decks.plus_until AND json_extract(response_json, "$.isActive") = 1)))',
+        [id, Date.now()],
+      );
       return mapDeck(row(result));
     }, 'Unable to load decks.');
   }
 
   list(options: { search?: string; includeArchived?: boolean } = {}): Promise<Deck[]> {
     return databaseOperation(async () => {
-      const conditions: string[] = [];
-      const params: string[] = [];
+      const conditions = [
+        '(plus_until IS NULL OR (plus_until > ? AND EXISTS (SELECT 1 FROM local_entitlements WHERE user_id = (SELECT user_id FROM sync_account WHERE id = 1) AND valid_until_ms = decks.plus_until AND json_extract(response_json, "$.isActive") = 1)))',
+      ];
+      const params: (string | number)[] = [Date.now()];
       if (!options.includeArchived) conditions.push('archived_at IS NULL');
       if (options.search?.trim()) {
         conditions.push('LOWER(name) LIKE ?');
@@ -64,7 +70,11 @@ export class SQLiteDeckRepository implements DeckRepository {
 
   create(deck: Deck): Promise<Deck> {
     return databaseOperation(async () => {
-      const valid = validateDeck(deck);
+      const user = await this.database.execute('SELECT * FROM user_settings WHERE id = 1');
+      const valid = validateDeck({
+        ...deck,
+        reviewSystem: String(user.rows[0]?.learning_algorithm ?? deck.reviewSystem ?? 'leitner'),
+      });
       if (valid.archivedAt !== null)
         throw new AppError('validation', 'Cannot create a deleted deck.');
       await this.database.execute(
@@ -93,7 +103,10 @@ export class SQLiteDeckRepository implements DeckRepository {
       const existing = await this.getById(valid.id);
       if (!existing) throw new AppError('not-found', 'Deck not found.');
       if (valid.language !== existing.language) validateDeck(valid);
-      if (existing.archivedAt) throw new AppError('conflict', 'Deleted decks cannot be edited.');
+      if (valid.reviewSystem !== existing.reviewSystem)
+        throw new AppError('conflict', 'Learning algorithm is fixed.');
+      if (existing.collectionId || existing.archivedAt)
+        throw new AppError('conflict', 'Deck cannot be edited.');
       if (
         valid.createdAt !== existing.createdAt ||
         valid.archivedAt !== null ||
@@ -118,6 +131,16 @@ export class SQLiteDeckRepository implements DeckRepository {
         throw new AppError('conflict', 'Deck changed during the edit.');
       return valid;
     }, 'Unable to save the deck.');
+  }
+
+  restore(id: string, updatedAt: Deck['updatedAt']): Promise<void> {
+    return databaseOperation(async () => {
+      const result = await this.database.execute(
+        'UPDATE decks SET archived_at = NULL, updated_at = MAX(updated_at, ?) WHERE id = ? AND collection_id IS NULL AND archived_at IS NOT NULL',
+        [updatedAt, id],
+      );
+      if (!result.rowsAffected) throw new AppError('not-found', 'Deleted personal deck not found.');
+    }, 'Unable to restore the deck.');
   }
 
   archive(id: string, archivedAt: Deck['archivedAt']): Promise<Deck> {

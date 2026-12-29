@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
-import { Keyboard, Modal, TextInput, View } from 'react-native';
-import { Info } from 'lucide-react-native';
+import { Keyboard, TextInput, View } from 'react-native';
 
 import type { CreateDeckInput } from '@/core/application/create-application';
 import { application } from '@/core/composition/application';
@@ -19,8 +18,6 @@ import { stackScreenEdges } from '@/shared/navigation/safe-area';
 import { useLocalization } from '@/shared/localization/localization-provider';
 import { Button } from '@/shared/ui/button';
 import { Chip } from '@/shared/ui/chip';
-import { Card } from '@/shared/ui/card';
-import { IconButton } from '@/shared/ui/icon-button';
 import { Input } from '@/shared/ui/input';
 import { Screen } from '@/shared/ui/screen';
 import { ScreenHeader } from '@/shared/ui/screen-header';
@@ -33,7 +30,7 @@ export function DeckForm({
   existing?: Deck;
   onSubmit: (values: CreateDeckInput) => Promise<void>;
 }) {
-  const { t, language, direction } = useLocalization();
+  const { t, direction } = useLocalization();
   const optionRowStyle = {
     direction: 'ltr',
     flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
@@ -42,8 +39,6 @@ export function DeckForm({
   const [description, setDescription] = useState(existing?.description ?? '');
   const [alignment, setAlignment] = useState<DeckTextAlignment>(existing?.textAlignment ?? 'ltr');
   const [size, setSize] = useState<TypographySize>(existing?.typographySize ?? 'medium');
-  const [reviewSystem, setReviewSystem] = useState(existing?.reviewSystem ?? 'leitner');
-  const [reviewInfoVisible, setReviewInfoVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +83,6 @@ export function DeckForm({
         language: existing?.language ?? supportedLanguageTag('en'),
         textAlignment: alignment,
         typographySize: size,
-        reviewSystem,
       });
     } catch (cause) {
       if (mounted.current) {
@@ -175,59 +169,6 @@ export function DeckForm({
             ))}
           </View>
         </View>
-        <View className="gap-sm">
-          <View className="flex-row items-center justify-between gap-sm" style={optionRowStyle}>
-            <Text variant="labelLarge">{t('review.system')}</Text>
-            <IconButton
-              icon={Info}
-              label={t('review.infoButton')}
-              variant="ghost"
-              onPress={() => setReviewInfoVisible(true)}
-            />
-          </View>
-          <Text tone="secondary" variant="bodySmall">
-            {t('review.deckHint')}
-          </Text>
-          <View className="flex-row flex-wrap gap-sm" style={optionRowStyle}>
-            {application.listSchedulers().map((scheduler) => (
-              <Chip
-                key={scheduler.id}
-                label={scheduler.localizedLabels?.[language] ?? scheduler.label}
-                selected={reviewSystem === scheduler.id}
-                onPress={() => setReviewSystem(scheduler.id)}
-              />
-            ))}
-          </View>
-        </View>
-        <Modal
-          visible={reviewInfoVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setReviewInfoVisible(false)}
-        >
-          <View className="flex-1 justify-center bg-overlay/60 p-lg" accessibilityViewIsModal>
-            <Card variant="elevated" className="gap-md">
-              <Text variant="headingSmall">{t('review.infoTitle')}</Text>
-              {application.listSchedulers().map((scheduler) => (
-                <View key={scheduler.id} className="gap-xs">
-                  <Text variant="labelLarge">
-                    {scheduler.localizedLabels?.[language] ?? scheduler.label}
-                  </Text>
-                  <Text tone="secondary">
-                    {scheduler.id === 'sm2'
-                      ? t('review.sm2Description')
-                      : t('review.leitnerDescription')}
-                  </Text>
-                </View>
-              ))}
-              <Button
-                label={t('review.infoClose')}
-                variant="secondary"
-                onPress={() => setReviewInfoVisible(false)}
-              />
-            </Card>
-          </View>
-        </Modal>
         {error ? <FeedbackNotice message={error} onDismiss={() => setError(null)} /> : null}
         <Button
           label={t(existing ? 'form.saveDeck' : 'form.createDeckAction')}

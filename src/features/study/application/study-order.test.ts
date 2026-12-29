@@ -22,7 +22,7 @@ async function setup() {
   const repositories = makeRepositories();
   await repositories.decks.create(makeDeck());
   for (const id of ['C', 'A', 'B', 'future']) {
-    await repositories.cards.create(makeCard({ id }));
+    await repositories.cards.create(makeCard({ id, frontText: id }));
     await repositories.reviews.saveState(
       makeState({
         cardId: id,
@@ -125,7 +125,7 @@ test('SQLite resumes the selected queue after an offline application restart', a
   const repositories = createSqliteRepositories(database);
   await repositories.decks.create(makeDeck());
   for (const id of ['A', 'B', 'C']) {
-    await repositories.cards.create(makeCard({ id }));
+    await repositories.cards.create(makeCard({ id, frontText: id }));
     await repositories.reviews.saveState(makeState({ cardId: id }));
   }
   const app = createApplication(repositories, fixedClock, sequenceIds());

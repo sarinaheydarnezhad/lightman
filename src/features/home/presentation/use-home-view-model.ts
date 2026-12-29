@@ -1,11 +1,14 @@
 import { useCallback } from 'react';
+import { loadLearningPreferences } from '@/core/composition/learning-preferences';
+import { dailyGoalForDate } from '@/features/settings/domain/learning-preferences';
 import { application } from '@/core/composition/application';
 import { useFocusedResource } from '@/shared/navigation/use-focused-resource';
 
 export function useHomeViewModel() {
   const resource = useFocusedResource(
     useCallback(async () => {
-      const [summary, activity] = await Promise.all([
+      const [preferences, summary, activity] = await Promise.all([
+        loadLearningPreferences(),
         application.getHomeSummary(),
         application.getAnalyticsWindow(7),
       ]);
@@ -18,6 +21,7 @@ export function useHomeViewModel() {
         dueCount: due.length,
         streak: activity.currentStreak,
         reviewedToday: activity.cardsReviewedToday,
+        dailyGoal: dailyGoalForDate(preferences, activity.today),
       };
     }, []),
   );
@@ -28,6 +32,7 @@ export function useHomeViewModel() {
     dueCount: resource.data?.dueCount ?? 0,
     streak: resource.data?.streak ?? 0,
     reviewedToday: resource.data?.reviewedToday ?? 0,
+    dailyGoal: resource.data?.dailyGoal ?? 10,
     featuredDecks: resource.data?.decks.slice(0, 2) ?? [],
   };
 }

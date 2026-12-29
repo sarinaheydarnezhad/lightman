@@ -26,6 +26,21 @@ export interface ServerChange {
 }
 
 export interface PullPage {
+  readonly librarySources?: readonly {
+    cardId: string;
+    deckId: string;
+    collectionId: string;
+    deckName: string;
+    language: string;
+    reviewSystem: string;
+    frontText: string;
+    meaning: string;
+    article: string | null;
+    plural: string | null;
+    phonetic: string | null;
+    category: string | null;
+    examplesJson: string;
+  }[];
   readonly schedulingContractVersion?: number;
   readonly reviewCheckpoints?: readonly {
     readonly cardId: string;

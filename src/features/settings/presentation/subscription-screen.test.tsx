@@ -18,7 +18,7 @@ import { palette } from '@/shared/theme/tokens';
 import { myketPayments, myketSupported } from '@/features/payments/myket-driver';
 
 let mockAccess: LearningAccessController;
-let mockUsage = { decks: 1, cards: 50 };
+let mockUsage = { decks: 1, cards: 120 };
 const mockScope = {
   value: {
     decks: {
@@ -64,7 +64,7 @@ const engine = syncEngine!;
 const catalog: PlanCatalog = {
   currency: 'Toman',
   purchaseSupported: false,
-  freeLimits: { decks: 1, cards: 50 },
+  freeLimits: { decks: null, cards: 120 },
   plans: [
     {
       plan: 'Plus',
@@ -97,10 +97,10 @@ function entitlements(paid = false): Entitlements {
     startsAtUtc: paid ? new Date(now - 1000).toISOString() : null,
     expiresAtUtc: paid ? new Date(now + 86400000).toISOString() : null,
     features: { unlimitedDecks: paid, unlimitedCards: paid },
-    limits: paid ? { decks: null, cards: null } : { decks: 1, cards: 50 },
+    limits: paid ? { decks: null, cards: null } : { decks: null, cards: 120 },
     isPurchasable: false,
     purchaseSupported: false,
-    withinFreeTierLimits: mockUsage.decks <= 1 && mockUsage.cards <= 50,
+    withinFreeTierLimits: mockUsage.cards <= 120,
     usage: { ...mockUsage },
     validatedAtUtc: new Date(now).toISOString(),
   };
@@ -131,7 +131,7 @@ function language(value: UiLanguage) {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockUsage = { decks: 1, cards: 50 };
+  mockUsage = { decks: 1, cards: 120 };
   mockAccess = new LearningAccessController({ userId: null, usage: async () => mockUsage });
   Object.defineProperty(engine, 'available', { configurable: true, value: true });
   jest.mocked(engine.planCatalog).mockReset().mockResolvedValue(catalog);
@@ -337,7 +337,7 @@ test.each([
   ).toBeTruthy();
   for (const [key, count] of [
     ['paywall.freeDecks', 1],
-    ['paywall.freeCards', 50],
+    ['paywall.freeCards', 120],
   ] as const) {
     expect(
       within(freePlan).getByText(translate(locale, key, { count: formatNumber(count, locale) })),
@@ -595,9 +595,8 @@ test.each(['en', 'fa'] as const)(
 );
 
 test.each([
-  ['deck', 1, 50, 'paywall.deckReason'],
-  ['card', 1, 50, 'paywall.cardReason'],
-  ['study', 2, 51, 'paywall.studyReason'],
+  ['card', 1, 120, 'paywall.cardReason'],
+  ['study', 2, 121, 'paywall.studyReason'],
 ] as const)(
   '%s denial survives the paywall refresh with the specific triggering reason',
   async (operation, decks, cards, reason) => {
@@ -632,7 +631,7 @@ test('expired account retains metadata and data, uses free limits and does not e
   render(<SubscriptionScreen />);
   expect(await screen.findByText('Subscription status: Expired')).toBeTruthy();
   expect(screen.getByText(/Your subscription expired/)).toBeTruthy();
-  expect(mockUsage).toEqual({ decks: 1, cards: 50 });
+  expect(mockUsage).toEqual({ decks: 1, cards: 120 });
   expect(
     screen.getByRole('button', { name: 'Purchase unavailable' }).props.accessibilityState.disabled,
   ).toBe(true);

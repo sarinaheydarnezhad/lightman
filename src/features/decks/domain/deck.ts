@@ -15,6 +15,7 @@ export type ReviewSystem = string;
 
 export interface Deck {
   readonly id: string;
+  readonly collectionId?: string | null;
   readonly name: string;
   readonly description: string;
   readonly language: LanguageTag;

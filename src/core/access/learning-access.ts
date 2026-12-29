@@ -3,7 +3,7 @@ import type { LearningAccess, LearningOperation } from '@/core/ports/learning-ac
 import type { Repositories } from '@/core/ports/repositories';
 import { validateEntitlements, type Entitlements } from '@/core/sync/subscription';
 
-export const freeLearningLimits = { decks: 1, cards: 50 } as const;
+export const freeLearningLimits = { decks: null, cards: 120 } as const;
 
 export interface EntitlementCache {
   readonly entitlements: Entitlements;
@@ -265,6 +265,7 @@ export class LearningAccessController implements LearningAccess {
   async assertAllowed(operation: LearningOperation, amount = 1): Promise<void> {
     if (!Number.isSafeInteger(amount) || amount < 0)
       throw new AppError('validation', 'Invalid content count.');
+    if (operation === 'deck') return;
     await this.restore();
     this.dependencies.assertCurrent?.();
     let local: { decks: number; cards: number };
@@ -285,16 +286,14 @@ export class LearningAccessController implements LearningAccess {
     if (this.dependencies.userId && entitlement?.isActive && entitlement.currentPlan === 'Plus')
       return;
     const usage = local;
-    const decksExceeded =
-      usage.decks + (operation === 'deck' ? amount : 0) > freeLearningLimits.decks;
     const cardsExceeded =
       usage.cards + (operation === 'card' ? amount : 0) > freeLearningLimits.cards;
-    if (decksExceeded || cardsExceeded) {
-      const message = `${decksExceeded ? 'The free limit is 1 active deck. ' : ''}${cardsExceeded ? 'The free limit is 50 active cards in total. ' : ''}Existing data is preserved. View plans or explicitly delete unwanted data; viewing, editing and export remain available.`;
+    if (cardsExceeded) {
+      const message = `${cardsExceeded ? 'The free limit is 120 active cards in total. ' : ''}Existing data is preserved. View plans or explicitly delete unwanted data; viewing, editing and export remain available.`;
       this.publish({
         ...this.state,
         message,
-        restriction: { decks: decksExceeded, cards: cardsExceeded, operation },
+        restriction: { decks: false, cards: cardsExceeded, operation },
       });
       throw new AppError('free-tier-limit', message);
     }
@@ -305,7 +304,7 @@ export class LearningAccessController implements LearningAccess {
 
 export function localLearningUsage(repositories: Pick<Repositories, 'decks' | 'cards'>) {
   return async () => {
-    const decks = await repositories.decks.list({ includeArchived: true });
+    const decks = await repositories.decks.list();
     const counts = await Promise.all(decks.map((deck) => repositories.cards.countByDeck(deck.id)));
     return {
       decks: decks.filter((deck) => !deck.archivedAt).length,

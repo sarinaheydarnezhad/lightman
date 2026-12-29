@@ -1,4 +1,5 @@
 import type { Application } from '@/core/application/create-application';
+import { splitArticle } from '@/features/study/domain/vocabulary';
 import { languageTag } from '@/core/domain/values';
 import type { Repositories } from '@/core/ports/repositories';
 import { validateDeckTitle, type Deck } from '@/features/decks/domain/deck';
@@ -50,13 +51,15 @@ export function createTransferService(
   let saving = false;
 
   // The selected account/guest database is the source of personal decks.
-  const listExportableDecks = () => repositories.decks.list();
+  const listExportableDecks = async () =>
+    (await repositories.decks.list()).filter((deck) => !deck.collectionId);
 
   async function classify(parsed: ParsedImport) {
     const decks = await repositories.decks.list({ includeArchived: true });
     const matched = new Map<string, Deck>();
     const keys = new Set<string>();
     for (const deck of decks) {
+      if (deck.collectionId) continue;
       const name = normalizeIdentity(deck.name);
       if (!matched.has(name) || matched.get(name)?.archivedAt) matched.set(name, deck);
       for (const card of await repositories.cards.listByDeck(deck.id, { includeArchived: true }))
@@ -70,6 +73,7 @@ export function createTransferService(
         const card = {
           ...record.card,
           ...validateCardContent(record.card),
+          ...(!record.card.article ? splitArticle(record.card.frontText) : {}),
           deckName: validateDeckTitle(record.card.deckName),
         };
         const key = duplicateKey(card);
@@ -190,6 +194,8 @@ export function createTransferService(
             await app.createCard({
               deckId: deck.id,
               frontText: card.frontText,
+              article: card.article,
+              plural: card.plural,
               meaning: card.meaning,
               phonetic: card.phonetic,
               category: card.category,

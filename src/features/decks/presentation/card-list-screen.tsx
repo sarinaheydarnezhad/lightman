@@ -168,7 +168,7 @@ export function CardListScreen({
                   }}
                 />
               ) : null}
-              {totalCount === 0 && !section ? (
+              {totalCount === 0 && !section && !data?.deck.collectionId ? (
                 <Button
                   label={t('cards.add')}
                   onPress={() =>

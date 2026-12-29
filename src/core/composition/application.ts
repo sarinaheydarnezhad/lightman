@@ -14,6 +14,7 @@ const reminderMutations = new Set<PropertyKey>([
   'createDeck',
   'updateDeck',
   'archiveDeck',
+  'restoreDeck',
   'createCard',
   'updateCard',
   'archiveCard',

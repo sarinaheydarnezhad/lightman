@@ -1,3 +1,4 @@
+import { PracticePanel } from '@/features/study/presentation/practice-panel';
 import { useCallback, useEffect } from 'react';
 import { FeedbackNotice } from '@/shared/ui/feedback-notice';
 import { router, useFocusEffect } from 'expo-router';
@@ -107,6 +108,7 @@ export function StudySessionScreen({ sessionId }: { sessionId: string }) {
             icon={CircleCheck}
           />
           <StudyResultSummary progress={progress} />
+          <PracticePanel />
           {study.actionError ? <FeedbackNotice message={t(study.actionError)} /> : null}
           {progress.canReviewAgain ? (
             <StudyOrderButton

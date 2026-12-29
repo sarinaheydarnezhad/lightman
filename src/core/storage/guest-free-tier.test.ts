@@ -104,24 +104,22 @@ async function addCard(repositories: Repositories, index: number, deckId = 'deck
   );
 }
 
-test('guest creates and edits one deck and exactly 50 cards; rejecting growth preserves all records', async () => {
+test('guest creates and edits multiple decks and exactly 120 cards; rejecting growth preserves all records', async () => {
   const { scopes } = setup();
   await scopes.initialize();
   const repositories = scopes.current().value;
   await repositories.decks.create(makeDeck());
-  await expect(repositories.decks.create(makeDeck({ id: 'deck-2' }))).rejects.toMatchObject({
-    code: 'free-tier-limit',
-  });
-  for (let index = 1; index <= 50; index++) await addCard(repositories, index);
-  await expect(addCard(repositories, 51)).rejects.toMatchObject({ code: 'free-tier-limit' });
+  await repositories.decks.create(makeDeck({ id: 'deck-2' }));
+  for (let index = 1; index <= 120; index++) await addCard(repositories, index);
+  await expect(addCard(repositories, 121)).rejects.toMatchObject({ code: 'free-tier-limit' });
   await expect(repositories.decks.update(makeDeck({ name: 'Edited deck' }))).resolves.toMatchObject(
     { name: 'Edited deck' },
   );
   await expect(
     repositories.cards.update(makeCard({ frontText: 'Edited card' })),
   ).resolves.toMatchObject({ frontText: 'Edited card' });
-  expect(await repositories.decks.list()).toHaveLength(1);
-  expect(await repositories.cards.countByDeck('deck-1')).toBe(50);
+  expect(await repositories.decks.list()).toHaveLength(2);
+  expect(await repositories.cards.countByDeck('deck-1')).toBe(120);
   expect((await new SyncStore(scopes.current().database!).account()).userId).toBe('');
   await expect(
     new SyncStore(scopes.current().database!, () => false).bind(accountA),
@@ -214,20 +212,18 @@ test('existing over-limit data is retained and editable; new inserts and restora
   await database!.execute('UPDATE sync_account SET applying_remote = 1');
   await repositories.decks.create(makeDeck());
   await repositories.decks.create(makeDeck({ id: 'deck-2' }));
-  for (let index = 1; index <= 51; index++) await addCard(repositories, index);
+  for (let index = 1; index <= 121; index++) await addCard(repositories, index);
   await database!.execute('UPDATE sync_account SET applying_remote = 0');
-  await expect(repositories.decks.create(makeDeck({ id: 'deck-3' }))).rejects.toMatchObject({
-    code: 'free-tier-limit',
-  });
-  await expect(addCard(repositories, 52)).rejects.toMatchObject({ code: 'free-tier-limit' });
+  await repositories.decks.create(makeDeck({ id: 'deck-3' }));
+  await expect(addCard(repositories, 122)).rejects.toMatchObject({ code: 'free-tier-limit' });
   await repositories.cards.update(makeCard({ meaning: 'New meaning' }));
-  expect(await repositories.decks.list()).toHaveLength(2);
-  expect(await repositories.cards.countByDeck('deck-1')).toBe(51);
-  await repositories.cards.archive('card-51', makeCard().updatedAt);
+  expect(await repositories.decks.list()).toHaveLength(3);
+  expect(await repositories.cards.countByDeck('deck-1')).toBe(121);
+  await repositories.cards.archive('card-121', makeCard().updatedAt);
   await expect(
-    database!.execute('UPDATE cards SET archived_at = NULL WHERE id = ?', ['card-51']),
+    database!.execute('UPDATE cards SET archived_at = NULL WHERE id = ?', ['card-121']),
   ).rejects.toThrow('free_tier_card_limit');
-  expect(await repositories.cards.listByDeck('deck-1', { includeArchived: true })).toHaveLength(51);
+  expect(await repositories.cards.listByDeck('deck-1', { includeArchived: true })).toHaveLength(121);
 });
 
 test('storage failures roll back card, initial review state and outbox without deleting prior data', async () => {
@@ -247,7 +243,7 @@ test('storage failures roll back card, initial review state and outbox without d
   expect(await new SyncStore(database).pending()).toEqual(before);
 });
 
-test('atomic SQLite guards stop concurrent deck creation and count cards across every deck', async () => {
+test('atomic SQLite guards allow concurrent deck creation and count cards across every deck', async () => {
   const { scopes } = setup();
   await scopes.initialize();
   const { database, value: repositories } = scopes.current();
@@ -255,22 +251,20 @@ test('atomic SQLite guards stop concurrent deck creation and count cards across 
     repositories.decks.create(makeDeck()),
     repositories.decks.create(makeDeck({ id: 'deck-2' })),
   ]);
-  expect(created.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+  expect(created.filter((result) => result.status === 'fulfilled')).toHaveLength(2);
   await database!.execute('UPDATE sync_account SET applying_remote = 1');
   await repositories.decks.create(makeDeck({ id: 'legacy-other-deck' }));
   await database!.execute('UPDATE sync_account SET applying_remote = 0');
-  await expect(addCard(repositories, 1)).rejects.toMatchObject({ code: 'free-tier-limit' });
   await database!.execute('UPDATE sync_account SET applying_remote = 1');
-  for (let index = 1; index <= 50; index++) await addCard(repositories, index);
+  for (let index = 1; index <= 120; index++) await addCard(repositories, index);
   await database!.execute('UPDATE sync_account SET applying_remote = 0');
-  await expect(addCard(repositories, 51, 'legacy-other-deck')).rejects.toMatchObject({
+  await expect(addCard(repositories, 121, 'legacy-other-deck')).rejects.toMatchObject({
     code: 'free-tier-limit',
   });
   await repositories.decks.archive('deck-1', makeDeck().updatedAt);
-  await expect(addCard(repositories, 52, 'legacy-other-deck')).rejects.toMatchObject({
-    code: 'free-tier-limit',
-  });
-  expect(await repositories.cards.countByDeck('deck-1')).toBe(50);
+  await addCard(repositories, 122, 'legacy-other-deck');
+  await expect(database!.execute("UPDATE decks SET archived_at = NULL WHERE id = 'deck-1'")).rejects.toThrow('free_tier_card_limit');
+  expect(await repositories.cards.countByDeck('deck-1')).toBe(120);
 });
 
 test('failed scope activation hides prior account storage and can be retried without data loss', async () => {

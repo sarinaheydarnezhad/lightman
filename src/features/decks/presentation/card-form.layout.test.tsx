@@ -67,9 +67,9 @@ describe.each([false, true])('card layout when editing is %s', (editing) => {
         expect(
           screen
             .UNSAFE_getAllByType(TextInput)
-            .slice(0, 2)
+            .slice(0, 4)
             .map((input) => input.props.accessibilityLabel),
-        ).toEqual([translate(language, 'form.frontText'), translate(language, 'form.meaning')]);
+        ).toEqual([translate(language, 'form.article'), translate(language, 'form.frontText'), translate(language, 'form.plural'), translate(language, 'form.meaning')]);
         for (const key of ['form.frontText', 'form.meaning'] as const) {
           expect(screen.getByLabelText(translate(language, key))).toHaveStyle({
             textAlign: direction === 'rtl' ? 'right' : 'left',
