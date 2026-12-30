@@ -18,7 +18,7 @@ if (!fs.existsSync(signingFile)) {
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: root,
-    env: { ...process.env, NODE_ENV: 'production' },
+    env: { ...process.env, NODE_ENV: 'production', EXPO_PUBLIC_API_URL: 'https://lerona-app.com' },
     stdio: 'inherit',
     ...options,
   });
@@ -38,25 +38,30 @@ run(process.execPath, [
   '--no-install',
 ]);
 const gradleOptions = { cwd: path.join(root, 'android') };
+const gradleArgs = [
+  ':app:assembleRelease',
+  '-PleronaMyketApks=true',
+  '-PreactNativeArchitectures=armeabi-v7a,arm64-v8a',
+  '--console=plain',
+];
 if (process.platform === 'win32') {
-  run(
-    'cmd.exe',
-    ['/d', '/s', '/c', 'gradlew.bat :app:assembleRelease --console=plain'],
-    gradleOptions,
-  );
+  run('cmd.exe', ['/d', '/s', '/c', 'gradlew.bat ' + gradleArgs.join(' ')], gradleOptions);
 } else {
-  run('./gradlew', [':app:assembleRelease', '--console=plain'], gradleOptions);
+  run('./gradlew', gradleArgs, gradleOptions);
 }
 
-const app = require('../app.json').expo;
+const variants = require('./myket-variants.cjs');
 const destinationDir = path.join(root, 'releases');
-const destination = path.join(
-  destinationDir,
-  `lerona-${app.version}-${app.android.versionCode}-myket.apk`,
-);
+const outputDir = path.join(root, 'android/app/build/outputs/apk/release');
+const metadata = JSON.parse(fs.readFileSync(path.join(outputDir, 'output-metadata.json'), 'utf8'));
+if (metadata.elements.length !== variants.length) throw new Error('Expected two ARM APKs.');
 fs.mkdirSync(destinationDir, { recursive: true });
-fs.copyFileSync(
-  path.join(root, 'android/app/build/outputs/apk/release/app-release.apk'),
-  destination,
-);
-console.log(`Signed Myket APK: ${destination}`);
+for (const { abi, code, filename } of variants) {
+  const output = metadata.elements.find((element) =>
+    element.filters.some((filter) => filter.filterType === 'ABI' && filter.value === abi),
+  );
+  if (!output || output.versionCode !== code) throw new Error(`Invalid output for ${abi}`);
+  const destination = path.join(destinationDir, filename);
+  fs.copyFileSync(path.join(outputDir, output.outputFile), destination);
+  console.log(`Signed Myket APK: ${destination}`);
+}

@@ -4,7 +4,7 @@ describe('native release configuration', () => {
   it('declares release metadata and supported native settings', () => {
     expect(appConfig.expo.ios).toMatchObject({
       bundleIdentifier: 'com.example.lerona',
-      buildNumber: '1',
+      buildNumber: '2',
       deploymentTarget: '16.4',
       supportsTablet: true,
     });
@@ -36,7 +36,7 @@ describe('native release configuration', () => {
   it('pins Android release settings, enables shrinking and blocks broad storage permissions', () => {
     expect(appConfig.expo.android).toMatchObject({
       package: 'com.lerona.app',
-      versionCode: 5,
+      versionCode: 8,
       allowBackup: false,
       blockedPermissions: [
         'android.permission.READ_EXTERNAL_STORAGE',

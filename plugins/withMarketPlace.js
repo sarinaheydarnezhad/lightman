@@ -15,6 +15,10 @@ const addMarketPlaceToGradle = (config, values) => {
         .map(([key, value]) => `manifestPlaceholders["${key}"] = "${value}"`)
         .join('\n        ');
       const defaultConfigPattern = /defaultConfig\s*\{/;
+      const splitScript = 'apply from: new File(rootDir, "../plugins/myket-apks.gradle")';
+      if (!gradleContent.includes(splitScript)) {
+        gradleContent = `${gradleContent.trimEnd()}\n\n${splitScript}\n`;
+      }
 
       if (!gradleContent.includes(placeholdersString)) {
         gradleContent = gradleContent.replace(

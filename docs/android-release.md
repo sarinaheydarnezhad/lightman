@@ -1,18 +1,27 @@
 # Signed Android releases
 
-The current release candidate is `com.lerona.app`, version **1.0.0**, Android version code **5**. Earlier version-code-1 APKs used a debug key. Production releases use the permanent `lerona-release` key, with an RSA-4096 certificate valid through October 25, 2056.
+The current release candidate is `com.lerona.app`, version **1.0.2**, with Android version codes **7** and **8**. Earlier version-code-1 APKs used a debug key. Production releases use the permanent `lerona-release` key, with an RSA-4096 certificate valid through October 25, 2056.
 
-## Build the Myket APK
+## Build the Myket APKs
 
-From the project root, with the locked dependencies installed:
+From the project root, use JDK 17 and the locked dependencies. On this Windows machine, set the JDK for the current PowerShell session before running the build.
 
 ```powershell
+$env:JAVA_HOME = 'C:\Program Files\Microsoft\jdk-17.0.21.103-hotspot'
+$env:Path = "$env:JAVA_HOME\bin;$env:Path"
 pnpm install --frozen-lockfile
 pnpm run android:apk
 pnpm run android:verify
 ```
 
-This runs Android prebuild with the Myket and release-signing plugins, then assembles the universal APK using production environment files. It does not install the app or upload it to a store. The current release is copied to `releases/lerona-1.0.0-5-myket.apk`; Gradle also produces `android/app/build/outputs/apk/release/app-release.apk`.
+The Myket command runs Android prebuild and assembles two signed APKs for the production API. Upload both files to the same Myket release after testing.
+
+- `releases/lerona-1.0.2-7-armeabi-v7a-myket.apk` for 32-bit ARM
+- `releases/lerona-1.0.2-8-arm64-v8a-myket.apk` for 64-bit ARM
+
+For future releases, set `expo.android.versionCode` in `app.json` to at least two above the highest published code. This is the ARM64 code. The ARM32 code is one lower. Keep both codes above the previous release. The build and verification scripts use the same pair. See [Myket's multiple APK guide](https://myket.ir/kb/pages/publish_multiple_apk/).
+
+Use `adb shell getprop ro.product.cpu.abilist` to check the device. On a device supporting ARM64, test code 8. On a 32-bit ARM device, test code 7. Use `adb install -r <apk>` to test an in-place upgrade from the signed version 6. Check study history, sign-in and Myket billing. An x86 emulator needs a separate compatible build.
 
 The signing plugin is reapplied by prebuild. Its Gradle script loads the private key at build time and compares its certificate with the pinned public fingerprint in `android-release-signing.json`. Release builds fail if credentials are missing, invalid or belong to a different key; they cannot silently fall back to a debug key. Debug builds continue to use the debug signing configuration.
 

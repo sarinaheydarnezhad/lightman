@@ -4,7 +4,7 @@
     "slug": "lerona",
     "scheme": "lerona",
     "icon": "./assets/icon.jpg",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -31,7 +31,7 @@
     },
     "android": {
       "package": "com.lerona.app",
-      "versionCode": 6,
+      "versionCode": 8,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",

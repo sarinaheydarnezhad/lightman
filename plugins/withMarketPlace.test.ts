@@ -55,6 +55,7 @@ test('repeated prebuild preserves other placeholders, permissions and package qu
   expect(firstProject).toContain("url 'https://maven.myket.ir'");
   expect(firstProject).toContain("includeGroup 'ir.myket'");
   expect(first).toContain('manifestPlaceholders["existing"] = "kept"');
+  expect(first).toContain('plugins/myket-apks.gradle');
   for (const [key, value] of Object.entries(options))
     expect(first).toContain(`manifestPlaceholders["${key}"] = "${value}"`);
   expect(mockManifest.modResults.manifest['uses-permission']).toEqual([
