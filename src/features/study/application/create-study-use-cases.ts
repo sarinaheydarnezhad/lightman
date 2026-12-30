@@ -186,6 +186,7 @@ export function createStudyUseCases({
     async startStudySession(
       scope: StudyScope,
       order: StudyOrder = 'random',
+      initialLimit?: number,
     ): Promise<StudySession> {
       validateStudyScope(scope);
       await assertStudyAllowed();
@@ -193,7 +194,7 @@ export function createStudyUseCases({
       if (active) return active;
       const startedAt = now(clock);
       const targetDate = calendarDateAtInstant(startedAt, clock.timeZone());
-      const queue = await getStudyQueue({ scope, targetDate }, false);
+      const queue = (await getStudyQueue({ scope, targetDate }, false)).slice(0, initialLimit);
       return createOrResume(
         createSession(ids.create(), scope, orderStudyQueue(queue, order, random), startedAt),
       );

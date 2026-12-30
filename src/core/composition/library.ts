@@ -8,6 +8,7 @@ import { createReviewEngine } from '@/features/study/domain/review-engine-impl';
 import { instant } from '@/core/domain/values';
 
 export interface Collection {
+  language: string;
   id: string;
   parentId: string | null;
   title: string;
@@ -22,7 +23,7 @@ export interface LibraryDeck {
   requiresPlus: boolean;
   count: number;
 }
-type Catalog = { collections: Collection[]; decks: LibraryDeck[] };
+export type Catalog = { collections: Collection[]; decks: LibraryDeck[] };
 type LibraryCard = Card & { examplesJson: string };
 type Contents = { ids: string[]; cards: LibraryCard[]; reviewSystem?: 'leitner' | 'sm2' };
 

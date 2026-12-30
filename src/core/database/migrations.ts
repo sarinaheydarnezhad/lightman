@@ -442,6 +442,14 @@ export async function runMigrations(database: Database): Promise<number> {
   for (const migration of migrations) {
     if (migration.version <= currentVersion) continue;
     await database.transaction(async (transaction) => {
+      // Only a new installation gets a pending first launch. Upgrades and account switches skip it.
+      if (migration.version === 1) {
+        await transaction.execute(`CREATE TABLE IF NOT EXISTS local_onboarding (
+          id INTEGER PRIMARY KEY CHECK(id = 1), pending INTEGER NOT NULL
+        )`);
+        await transaction.execute(`INSERT OR IGNORE INTO local_onboarding (id, pending)
+          SELECT 1, 1 WHERE NOT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'decks')`);
+      }
       for (const statement of migration.statements) await transaction.execute(statement);
       await transaction.execute(`PRAGMA user_version = ${migration.version}`);
     });

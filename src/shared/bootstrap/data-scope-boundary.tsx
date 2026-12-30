@@ -9,6 +9,7 @@ import { ErrorState } from '@/shared/ui/error-state';
 import { Screen } from '@/shared/ui/screen';
 import { LogoutNotice } from '@/features/auth/presentation/logout-notice';
 import { GuestDataScreen } from '@/features/auth/presentation/guest-data-screen';
+import { FirstLaunch } from './first-launch';
 
 export function DataScopeBoundary({ children }: PropsWithChildren) {
   const state = useSyncExternalStore(storageScopes.subscribe, storageScopes.snapshot);
@@ -46,7 +47,7 @@ export function DataScopeBoundary({ children }: PropsWithChildren) {
         className="flex-1"
         style={state.accountEntry === 'review' ? { display: 'none' } : undefined}
       >
-        {children}
+        {state.mode === 'guest' && state.revision === 1 ? <FirstLaunch>{children}</FirstLaunch> : children}
       </View>
       {state.accountEntry === 'review' ? (
         <GuestDataScreen embedded language={state.entryLanguage} />

@@ -6,7 +6,7 @@ import type { LearningPreferences } from '@/features/settings/domain/learning-pr
 
 const defaults: LearningPreferences = { goal: 'learn', level: 'A1', interests: [], dailyGoals: [] };
 const memory = new WeakMap<object, LearningPreferences>();
-const table = `CREATE TABLE IF NOT EXISTS local_learning_preferences (
+export const preferencesTable = `CREATE TABLE IF NOT EXISTS local_learning_preferences (
   id INTEGER PRIMARY KEY CHECK (id = 1), value TEXT NOT NULL
 )`;
 
@@ -18,7 +18,7 @@ export async function loadLearningPreferences(): Promise<LearningPreferences> {
   const scope = storageScopes.current();
   const revision = storageScopes.snapshot().revision;
   if (!scope.database) return memory.get(scope.value) ?? defaults;
-  await scope.database.execute(table);
+  await scope.database.execute(preferencesTable);
   const result = await scope.database.execute(
     'SELECT value FROM local_learning_preferences WHERE id = 1',
   );
@@ -39,7 +39,7 @@ export async function updateLearningPreferences(
   }
   await scope.database.transaction(async (transaction) => {
     storageScopes.assertCurrent(scope, revision);
-    await transaction.execute(table);
+    await transaction.execute(preferencesTable);
     const result = await transaction.execute(
       'SELECT value FROM local_learning_preferences WHERE id = 1',
     );

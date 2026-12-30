@@ -3,6 +3,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { Text } from '@/shared/ui/text';
 import { BootstrapGate } from './bootstrap-gate';
+import { translate } from '@/shared/localization/localization';
+import { DEFAULT_UI_LANGUAGE } from '@/core/composition/default-settings';
 
 const initialMetrics = {
   frame: { x: 0, y: 0, width: 320, height: 640 },
@@ -29,7 +31,9 @@ test('shows loading before initialization finishes, then renders the app', async
   );
 
   renderBootstrap(initialize);
-  expect(screen.getByLabelText('Preparing your study space')).toBeTruthy();
+  expect(
+    screen.getByLabelText(translate(DEFAULT_UI_LANGUAGE, 'common.bootstrapLoading')),
+  ).toBeTruthy();
   expect(screen.queryByText('Application ready')).toBeNull();
 
   await waitFor(() => expect(initialize).toHaveBeenCalledTimes(1));
@@ -47,10 +51,16 @@ test('shows a safe error and retries initialization', async () => {
 
   try {
     renderBootstrap(initialize);
-    await waitFor(() => expect(screen.getByText('Could not open your study space')).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        screen.getByText(translate(DEFAULT_UI_LANGUAGE, 'common.bootstrapError')),
+      ).toBeTruthy(),
+    );
     expect(screen.queryByText('Internal setup details')).toBeNull();
 
-    fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.press(
+      screen.getByRole('button', { name: translate(DEFAULT_UI_LANGUAGE, 'common.tryAgain') }),
+    );
     await waitFor(() => expect(screen.getByText('Application ready')).toBeTruthy());
     expect(initialize).toHaveBeenCalledTimes(2);
   } finally {
