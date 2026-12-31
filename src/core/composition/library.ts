@@ -8,6 +8,7 @@ import { createReviewEngine } from '@/features/study/domain/review-engine-impl';
 import { instant } from '@/core/domain/values';
 
 export interface Collection {
+  image?: string | null;
   language: string;
   id: string;
   parentId: string | null;
@@ -21,6 +22,7 @@ export interface LibraryDeck {
   description: string;
   language: string;
   requiresPlus: boolean;
+  levels?: (string | null)[];
   count: number;
 }
 export type Catalog = { collections: Collection[]; decks: LibraryDeck[] };
@@ -141,7 +143,14 @@ export async function loadLibrary(selection?: { kind: 'deck' | 'collection'; id:
         );
         await tx.execute(
           'INSERT INTO card_review_state (card_id, box, due_date, consecutive_successes, total_reviews, total_successes, updated_at, scheduler_state_json) VALUES (?, 1, ?, 0, 0, 0, ?, ?) ON CONFLICT(card_id) DO NOTHING',
-          [card.id, today, time, JSON.stringify(scheduler.createInitialState(card.id, today, instant(time)).schedulerState) ?? null],
+          [
+            card.id,
+            today,
+            time,
+            JSON.stringify(
+              scheduler.createInitialState(card.id, today, instant(time)).schedulerState,
+            ) ?? null,
+          ],
         );
       }
     }
